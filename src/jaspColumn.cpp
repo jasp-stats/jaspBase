@@ -36,6 +36,9 @@ jaspColumn::jaspColumn(std::string columnName, bool computed)
 	case columnType::ordinal:		_columnType = jaspColumnType::ordinal;		break;
 	case columnType::nominal:		[[fallthrough]];
 	case columnType::nominalText:	_columnType = jaspColumnType::nominal;		break;
+	case columnType::currency:		_columnType = jaspColumnType::currency;		break;
+	case columnType::date:			_columnType = jaspColumnType::date;			break;
+	case columnType::datetime:		_columnType = jaspColumnType::datetime;		break;
 	default:						_columnType = jaspColumnType::unknown;		break;
 	}
 }
