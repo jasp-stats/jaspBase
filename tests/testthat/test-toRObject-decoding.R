@@ -244,3 +244,23 @@ test_that("toRObject gives every column a cell per row, also when cells were nev
   expect_identical(length(result$Minimum), 2L)
   expect_identical(nrow(as.data.frame(lapply(result, function(column) column), check.names = FALSE)), 2L)
 })
+
+test_that("toRObject gives infinities and NaN as numbers, also in mixed cells", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  jaspResults <- jaspResultsR$new(loadJaspResults("toRObjectInfinity"))
+  table <- createJaspTable(title = "Empty sets")
+  table$addColumnInfo(name = "Variable", title = "",        type = "string")
+  table$addColumnInfo(name = "Mean",     title = "Mean",    type = "number")
+  table$addColumnInfo(name = "Minimum",  title = "Minimum", type = "mixed")
+  # as Descriptives does for the minimum of an empty set
+  table$addRows(list(Variable = "x", Mean = 1.5, Minimum = createMixedRow(value = Inf,  type = "number")))
+  table$addRows(list(Variable = "y", Mean = Inf, Minimum = createMixedRow(value = -Inf, type = "number")))
+  table$addRows(list(Variable = "z", Mean = NaN, Minimum = createMixedRow(value = 2,    type = "number")))
+  jaspResults[["table"]] <- table
+
+  result <- jaspResults$toRObject()$table
+
+  expect_identical(result$Mean, c(1.5, Inf, NaN))
+  expect_identical(vapply(unclass(result$Minimum), function(cell) cell$value, numeric(1)), c(Inf, -Inf, 2))
+})

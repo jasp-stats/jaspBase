@@ -475,6 +475,34 @@ static bool isMixedCell(const Json::Value & cell)
 	return cell.isObject() && cell.isMember("value") && cell.isMember("type") && cell.isMember("format");
 }
 
+// A double that is not finite is in the results json as text (see TO_INFINITY_AND_BEYOND in jaspObject.h): "\u221E",
+// "-\u221E" or "NaN" (and NA as "").
+static bool isInfinityText(const Json::Value & cell)
+{
+	return cell.isString() && (cell.asString() == "\u221E" || cell.asString() == "-\u221E");
+}
+
+static double cellAsDouble(const Json::Value & cell)
+{
+	if (cell.isNumeric())
+		return cell.asDouble();
+
+	if (cell.isString())
+	{
+		const std::string & text = cell.asString();
+		if (text == "\u221E")	return R_PosInf;
+		if (text == "-\u221E")	return R_NegInf;
+		if (text == "NaN")		return R_NaN;
+	}
+
+	return NA_REAL;
+}
+
+static int cellAsInt(const Json::Value & cell)
+{
+	return cell.isNumeric() ? cell.asInt() : NA_INTEGER;
+}
+
 // The text of a cell of a string column: a cell that is no string, number or boolean (an array or object) has no
 // asString(), so it gets its JSON.
 static std::string cellAsString(const Json::Value & cell)
@@ -504,7 +532,7 @@ Rcpp::List jaspTable::toRObject()
 	{
 		auto cellAt = [&](size_t row) -> const Json::Value & { return row < _data[col].size() ? _data[col][row] : noValue; };
 
-		jaspTableColumnType type = deriveColumnType(col);
+		jaspTableColumnType type = deriveColumnType(col, true);
 
 		switch(type)
 		{
@@ -515,11 +543,7 @@ Rcpp::List jaspTable::toRObject()
 			Rcpp::IntegerVector values(rowCount);
 			for (size_t row = 0; row < rowCount; row++)
 			{
-				const Json::Value & cell = cellAt(row);
-				if (cell.isNumeric())
-					values[row] = cell.asInt();
-				else
-					values[row] = NA_INTEGER; // placeholder/null -> NA
+				values[row] = cellAsInt(cellAt(row)); // placeholder/null -> NA
 			}
 
 			df[getColName(col)] = values;
@@ -530,11 +554,7 @@ Rcpp::List jaspTable::toRObject()
 			Rcpp::NumericVector values(rowCount);
 			for (size_t row = 0; row < rowCount; row++)
 			{
-				const Json::Value & cell = cellAt(row);
-				if (cell.isNumeric())
-					values[row] = cell.asDouble();
-				else
-					values[row] = NA_REAL; // placeholder/null -> NA
+				values[row] = cellAsDouble(cellAt(row)); // infinities and NaN as such, placeholder/null -> NA
 			}
 
 			df[getColName(col)] = values;
@@ -578,17 +598,17 @@ Rcpp::List jaspTable::toRObject()
 				if (!isMixedCell(cell))
 				{
 					// a plain cell (or none) in a mixed column
-					if		(cell.isIntegral())	{ valuesTypes[row] = "integer";	valuesData[row] = cell.asInt();		}
-					else if (cell.isNumeric())	{ valuesTypes[row] = "number";	valuesData[row] = cell.asDouble();	}
+					if		(cell.isIntegral())									{ valuesTypes[row] = "integer";	valuesData[row] = cell.asInt();			}
+					else if (cell.isNumeric() || isInfinityText(cell))		{ valuesTypes[row] = "number";	valuesData[row] = cellAsDouble(cell);	}
 					else						{ valuesTypes[row] = "string";	valuesData[row] = decodeColumnNames(cellAsString(cell)); }
 					continue;
 				}
 
 				valuesTypes[row] = cell["type"].asString();
 
-				if		(valuesTypes[row] == "number")	valuesData[row] = cell["value"].asDouble();
-				else if (valuesTypes[row] == "pvalue")	valuesData[row] = cell["value"].asDouble();
-				else if (valuesTypes[row] == "integer")	valuesData[row] = cell["value"].asInt();
+				if		(valuesTypes[row] == "number")	valuesData[row] = cellAsDouble(cell["value"]);
+				else if (valuesTypes[row] == "pvalue")	valuesData[row] = cellAsDouble(cell["value"]);
+				else if (valuesTypes[row] == "integer")	valuesData[row] = cellAsInt(cell["value"]);
 				else if (valuesTypes[row] == "string")	valuesData[row] = decodeColumnNames(cellAsString(cell["value"]));
 
 				if (!cell["format"].isNull())
@@ -1472,7 +1492,7 @@ Json::Value	jaspTable::rowsJson(Json::Value footnotes) const
 	return rows;
 }
 
-jaspTableColumnType jaspTable::deriveColumnType(int col) const
+jaspTableColumnType jaspTable::deriveColumnType(int col, bool infinitiesAreNumbers) const
 {
 	if(static_cast<size_t>(col) >= _data.size())
 		return jaspTableColumnType::null;
@@ -1492,6 +1512,9 @@ jaspTableColumnType jaspTable::deriveColumnType(int col) const
 				continue;
 		}
 
+		// an infinity is a number, written as text in the json: toRObject() gives it as a number
+		const Json::ValueType cellType = infinitiesAreNumbers && isInfinityText(cell) ? Json::realValue : cell.type();
+
 		switch(workingType)
 		{
 		case Json::nullValue:
@@ -1499,25 +1522,25 @@ jaspTableColumnType jaspTable::deriveColumnType(int col) const
 			if (isMixedCell(cell))
 				return jaspTableColumnType::mixed;
 
-			workingType = cell.type();
+			workingType = cellType;
 			break;
 
 		case Json::stringValue:
 		case Json::booleanValue:
-			if(cell.type() != workingType)
+			if(cellType != workingType)
 				return jaspTableColumnType::various;
 			break;
 
 		case Json::intValue:
 		case Json::uintValue:
-			if(cell.type() == Json::realValue)
+			if(cellType == Json::realValue)
 				workingType = Json::realValue;
-			else if(cell.type() != workingType)
+			else if(cellType != workingType)
 				return jaspTableColumnType::various;
 			break;
 
 		case Json::realValue:
-			if(!(cell.type() == workingType || cell.type() == Json::intValue || cell.type() == Json::uintValue))
+			if(!(cellType == workingType || cellType == Json::intValue || cellType == Json::uintValue))
 				return jaspTableColumnType::various;
 			break;
 
