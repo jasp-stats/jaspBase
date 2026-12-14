@@ -175,7 +175,7 @@ protected:
 
 	Json::Value	schemaJson(Json::Value tmpFootnotesFull)	const;
 	Json::Value	rowsJson(Json::Value tmpFootnotesFull)		const;
-	jaspTableColumnType deriveColumnType(int col)			const;
+	jaspTableColumnType deriveColumnType(int col, bool infinitiesAreNumbers = false)			const;
 
 	std::map<std::string, size_t> mapColNamesToIndices()	const;
 	std::map<std::string, size_t> mapRowNamesToIndices()	const;
