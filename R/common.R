@@ -1331,8 +1331,37 @@ runWrappedAnalysis <- function(moduleName, analysisName, qmlFileName, options, v
 
      analysisFunction <- .wrappedAnalysisFunction(moduleName, analysisName)
 
-     return(runJaspResults(name=analysisFunction, title=analysisName, dataKey="{}", options=options, stateKey="{}", functionCall=analysisFunction, preloadData=preloadData, multiDataSetJson = multiDataSetJson))
+     jaspResults <- runJaspResults(name=analysisFunction, title=analysisName, dataKey="{}", options=options, stateKey="{}", functionCall=analysisFunction, preloadData=preloadData, multiDataSetJson = multiDataSetJson)
+
+     return(.wrappedAnalysisResults(jaspResults))
   }
+}
+
+# What the R wrapper of an analysis gives in R: the results as R objects (toRObject(): tables as data.frames, plots,
+# containers as named lists), with the results JSON, as JASP would show it, in attribute "json" (see resultsJson()).
+# Both have the plain column names.
+.wrappedAnalysisResults <- function(jaspResults) {
+  results <- jaspResults$toRObject()
+  attr(results, "json") <- jaspResults$.__enclos_env__$private$getResults()
+  results
+}
+
+#' @title resultsJson
+#'
+#' @description The results JSON of an analysis run by its R wrapper, as JASP would show the results.
+#'
+#' @param results what the R wrapper of an analysis gave.
+#'
+#' @return a JSON string.
+#'
+#' @export
+resultsJson <- function(results) {
+  json <- attr(results, "json", exact = TRUE)
+
+  if (is.null(json))
+    stop("`results` is not what the R wrapper of an analysis gives", call. = FALSE)
+
+  json
 }
 
 # In a module with wrappers, <analysis> is the wrapper and the analysis itself is <analysis>Internal. A module without

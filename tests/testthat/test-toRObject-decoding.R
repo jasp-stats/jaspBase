@@ -206,3 +206,41 @@ test_that("missing values stay missing, although the decoders of the bridge give
   expect_identical(decoded$data$lab, c(NA, "contNormal", NA))
   expect_identical(decoded$data$grp, c("a", NA, "b"))
 })
+
+test_that("toRObject gives the mixed column of a table with one row", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  jaspResults <- jaspResultsR$new(loadJaspResults("toRObjectOneRow"))
+  table <- createJaspTable(title = "One row")
+  table$addColumnInfo(name = "Variable", title = "", type = "string")
+  table$addColumnInfo(name = "Minimum",  title = "Minimum", type = "mixed")
+  table$addRows(list(Variable = "x", Minimum = createMixedRow(value = 1.5, type = "number")))
+  jaspResults[["table"]] <- table
+
+  result <- jaspResults$toRObject()
+
+  expect_s3_class(result$table$Minimum, "mixed")
+  expect_identical(unclass(result$table$Minimum)[[1]]$value, 1.5)
+  expect_identical(result$table$Variable, "x")
+})
+
+test_that("toRObject gives every column a cell per row, also when cells were never set", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  jaspResults <- jaspResultsR$new(loadJaspResults("toRObjectEmptyColumn"))
+  table <- createJaspTable(title = "Empty column")
+  table$addColumnInfo(name = "Variable", title = "",        type = "string")
+  table$addColumnInfo(name = "Valid",    title = "Valid",   type = "integer")
+  table$addColumnInfo(name = "Minimum",  title = "Minimum", type = "mixed")
+  # as Descriptives does for statistics it cannot compute: the second row sets no Valid and Minimum
+  table$addRows(list(Variable = "x", Valid = 3L, Minimum = createMixedRow(value = 1, type = "number")))
+  table$addRows(list(Variable = "y"))
+  jaspResults[["table"]] <- table
+
+  result <- jaspResults$toRObject()$table
+
+  expect_identical(result$Variable, c("x", "y"))
+  expect_identical(result$Valid, c(3L, NA))
+  expect_identical(length(result$Minimum), 2L)
+  expect_identical(nrow(as.data.frame(lapply(result, function(column) column), check.names = FALSE)), 2L)
+})
