@@ -48,14 +48,19 @@ test_that("single-cell scalar columns keep their pre-existing classification", {
 test_that("empty and placeholder-only columns still derive null", {
   local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
 
-  expect_null(mixedTable(character(0))$toRObject()$Mixed)
-  expect_null(mixedTable(c("", ".", "NaN", "null"))$toRObject()$Mixed)
+  # #240 renders a null-derived column as all-NA logical (a R NULL column would make the
+  # data.frame invalid), so the pre-#240 expect_null() pins became all-NA checks.
+  emptyColumn <- mixedTable(character(0))$toRObject()$Mixed
+  expect_true(is.logical(emptyColumn)); expect_length(emptyColumn, 0)
+  placeholderColumn <- mixedTable(c("", ".", "NaN", "null"))$toRObject()$Mixed
+  expect_true(is.logical(placeholderColumn)); expect_true(all(is.na(placeholderColumn)))
 })
 
 test_that("an all-NA column still derives null", {
   local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
 
-  expect_null(mixedTable(c(NA, NA))$toRObject()$Mixed)
+  naColumn <- mixedTable(c(NA, NA))$toRObject()$Mixed
+  expect_true(is.logical(naColumn)); expect_true(all(is.na(naColumn)))
 })
 
 test_that("an isolated formatted cell takes the same path as the multi-row shape", {
@@ -63,15 +68,123 @@ test_that("an isolated formatted cell takes the same path as the multi-row shape
 
   formatted <- function(v) list(value = v, type = "number", format = "sf:4;dp:3")
 
-  # A column that mixes a placeholder with formatted cells cannot be *rendered* by toRObject:
-  # its mixed branch reads ["type"] on every cell, so the placeholder cell throws
-  # "requires objectValue". That is pre-existing behaviour for the multi-row shape. The point
-  # here is that the isolated shape must take exactly the same (mixed) path now, instead of
-  # being classified unknown and dying in the string branch with "Type is not convertible to
-  # string".
+  # A column that mixes a placeholder with formatted cells derives "mixed" (the placeholder
+  # is skipped during type inference), and toRObject() must render the placeholder too:
+  # indexing ["type"] on it used to throw "requires objectValue" - a fatalError for the
+  # whole analysis (the jaspRegression/GeneralizedLinearModel gate failure). The isolated
+  # shape must take exactly the same (mixed, rendered) path as the multi-row shape, instead
+  # of being classified unknown and dying in the string branch with "Type is not convertible
+  # to string".
   multiRow  <- createJaspTable(title = "t", data = data.frame(M = I(list(".", formatted(0.5), formatted(0.25)))), colNames = list("M"))
   singleRow <- createJaspTable(title = "t", data = data.frame(M = I(list(".", formatted(0.5)))),                  colNames = list("M"))
 
-  expect_error(multiRow$toRObject(),  "requires objectValue")
-  expect_error(singleRow$toRObject(), "requires objectValue")
+  expect_s3_class(multiRow$toRObject()$M,  "mixed")
+  expect_s3_class(singleRow$toRObject()$M, "mixed")
+  expect_identical(singleRow$toRObject()$M[[1]]$value, ".")
+  expect_identical(as.numeric(singleRow$toRObject()$M[[2]]$value), 0.5)
+})
+
+# --- mixed columns with non-object cells ------------------------------------
+#
+# deriveColumnType() skips placeholder strings ("", ".", "NaN", "null") and treats
+# null cells as "no evidence", so a column that mixes such cells with formatted
+# ({value, type, format}) cells derives "mixed". toRObject() then has to render
+# *every* cell of the column, and the mixed branch used to index ["type"] on the
+# non-object cells: a placeholder threw "requires objectValue", a null cell ended
+# up with an invalid "" type in createMixedColumn, and a null *value* inside a
+# formatted cell silently became 0.0 instead of NA. All fatal or wrong for the
+# whole analysis (the jaspRegression/GeneralizedLinearModel gate failure), while
+# the SPA renders those columns fine because it receives the raw cells.
+
+formattedCell <- function(v, type = "number", format = "sf:4;dp:3")
+  list(value = v, type = type, format = format)
+
+mixedColumnOf <- function(cells) {
+  createJaspTable(title = "mixed cells", data = data.frame(M = I(cells)), colNames = list("M"))
+}
+
+test_that("a placeholder cell in a mixed column becomes a string cell, at any position", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  placeholdersAt <- list(
+    first  = list(".",                formattedCell(0.5),   formattedCell(0.25)),
+    middle = list(formattedCell(0.5), ".",                  formattedCell(0.25)),
+    last   = list(formattedCell(0.5), formattedCell(0.25),  "."))
+
+  for (position in names(placeholdersAt)) {
+    # "requires objectValue" before the fix.
+    column <- mixedColumnOf(placeholdersAt[[position]])$toRObject()$M
+
+    expect_true(inherits(column, "mixed"), info = position)
+    placeholder <- column[[switch(position, first = 1L, middle = 2L, last = 3L)]]
+    expect_identical(placeholder$type,  "string", info = position)
+    expect_identical(placeholder$value, ".",      info = position)
+    expect_null(placeholder$format, info = position)
+
+    firstNumber <- which(vapply(column, function(cell) identical(cell$type, "number"), logical(1)))[1]
+    expect_identical(as.numeric(column[[firstNumber]]$value), 0.5, info = position)
+  }
+})
+
+test_that("a null cell in a mixed column becomes an empty string cell", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  # "Valid types are ..." stop from createMixedColumn before the fix: the null cell
+  # produced an empty type (["type"] on a null cell reads back as "").
+  column <- mixedColumnOf(list(formattedCell(0.5), NULL, formattedCell(0.25)))$toRObject()$M
+
+  expect_s3_class(column, "mixed")
+  expect_identical(column[[2]]$type,  "string")
+  expect_identical(column[[2]]$value, "")
+  expect_null(column[[2]]$format)
+  expect_identical(as.numeric(column[[1]]$value), 0.5)
+  expect_identical(as.numeric(column[[3]]$value), 0.25)
+})
+
+test_that("a formatted cell with a null value becomes NA, not zero", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  # Before the fix the null value was read with asDouble(), which jsoncpp defines
+  # as 0.0 for null: a missing p-value was silently saved as 0 in the results RDS.
+  column <- mixedColumnOf(list(formattedCell(0.5), list(value = NULL, type = "number", format = "sf:4;dp:3")))$toRObject()$M
+
+  expect_s3_class(column, "mixed")
+  expect_true(is.na(column[[2]]$value))
+  expect_identical(column[[2]]$type, "number")
+})
+
+test_that("a column of only placeholders and nulls still derives null", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  # No evidence at all -> derived null; #240 renders such a column as all-NA logical
+  # (a R NULL column would make the data.frame invalid), not as a vanished column.
+  nullColumn <- mixedColumnOf(list(".", NULL, "", "NaN", "null"))$toRObject()$M
+  expect_true(is.logical(nullColumn))
+  expect_true(all(is.na(nullColumn)))
+  naColumn <- mixedColumnOf(list(NA, NA))$toRObject()$M
+  expect_true(is.logical(naColumn))
+  expect_true(all(is.na(naColumn)))
+})
+
+test_that("pure formatted and string columns keep their previous R representation", {
+  local_mocked_bindings(jaspResultsCalledFromJasp = function() FALSE)
+
+  pure <- mixedColumnOf(list(
+    formattedCell(0.5),
+    formattedCell(0.25),
+    formattedCell(3, "integer", "dp:0"),
+    formattedCell("text", "string", NULL)))$toRObject()$M
+
+  expect_s3_class(pure, "mixed")
+  expect_identical(as.numeric(pure[[1]]$value),  0.5)
+  expect_identical(pure[[1]]$type,   "number")
+  expect_identical(pure[[1]]$format, "sf:4;dp:3")
+  expect_identical(as.numeric(pure[[2]]$value), 0.25)
+  expect_identical(as.integer(pure[[3]]$value), 3L)
+  expect_identical(pure[[3]]$type,   "integer")
+  expect_identical(pure[[4]]$value,  "text")
+  expect_identical(pure[[4]]$type,   "string")
+  expect_null(pure[[4]]$format)
+
+  expect_identical(mixedColumnOf(list("a", "b"))$toRObject()$M, c("a", "b"))
 })
