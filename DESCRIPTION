@@ -31,7 +31,7 @@ Imports:
   systemfonts,
   withr
 Remotes:
-  jasp-stats/jaspGraphs
+  jasp-stats/jaspGraphs@aa54caad3b93bc3190bed633ae8b2b3a7fa17b75
 RoxygenNote: 7.3.3
 Roxygen: list(markdown = TRUE)
 Encoding: UTF-8
