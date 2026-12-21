@@ -1519,6 +1519,7 @@ jaspTableColumnType jaspTable::deriveColumnType(int col, bool infinitiesAreNumbe
 		{
 		case Json::nullValue:
 			// A mixed cell ({value, type, format}) makes it a mixed column, also when it is the only cell (one row)
+			// (upstream refactored the isolated-cell fix from 6a36ef4 into isMixedCell())
 			if (isMixedCell(cell))
 				return jaspTableColumnType::mixed;
 
