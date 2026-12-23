@@ -300,6 +300,89 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
   return(labels)
 }
 
+#' Combine the Models of a List with the Terms of a TermsSpecification
+#'
+#' @description In a form, the QML control TermsSpecification defines terms (a variable with a specification, or a
+#' constant), and a plain list, such as a FactorsForm, assigns them to models by their label. This function gives the
+#' models in the shape [prepareModelTerms()] reads: every model with the `definitions`, `terms` and `intercept` it uses.
+#'
+#' @param modelTerms The option value of the FactorsForm: a list of models, each a list with `name`, `title` and
+#'   `components` (one character vector per term). The components are labels of terms, or `"(Intercept)"`.
+#' @param options The options of the analysis, with those of the TermsSpecification.
+#' @param name The name of the TermsSpecification. Its options are `name` (a row per term: for every variable, then the rows
+#'   the user added, which have their own `variable`) and `<name>Active`.
+#'
+#' @returns `modelTerms` with `definitions`, `terms` and `intercept` in place of `components`; unchanged when the
+#'   specification is not active (or absent): its components are then variables. A component that is not the label of a
+#'   term is an error.
+#' @export
+specifiedModelTerms <- function(modelTerms, options, name) {
+
+  if (!isTRUE(options[[paste0(name, "Active")]]))
+    return(modelTerms)
+
+  decode <- function(labels) decodeColNames(as.character(unlist(labels, use.names = FALSE)))
+
+  # The key of an added row (`value`) is not a variable: such a row picks one. Until it did, it gives a term no model uses.
+  rows <- lapply(options[[name]], function(row) {
+    if (!nzchar(.modelTermsString(row[["variable"]], trim = FALSE)))
+      row[["variable"]] <- row[["value"]]
+    row
+  })
+
+  # A row without label gives its variable. (A label that is the name of a column would have been encoded as that column, so
+  # the form leaves it out.) A constant without label is not finished.
+  labels <- vapply(rows, function(row) {
+    label <- .modelTermsString(row[["label"]], trim = FALSE)
+    if (nzchar(label) || .modelTermsIsConstant(row[["specification"]])) label else .modelTermsString(row[["variable"]], trim = FALSE)
+  }, "")
+  rows   <- rows[nzchar(labels)]
+
+  definitions        <- lapply(seq_along(rows), function(index) .modelTermsDefinitionOfRow(rows[[index]], paste0("d", index)))
+  names(definitions) <- decode(labels[nzchar(labels)])
+
+  return(lapply(modelTerms, function(model) {
+    components <- Filter(length, lapply(model[["components"]], decode))
+    intercept  <- vapply(components, identical, TRUE, "(Intercept)")
+
+    unknown <- setdiff(unlist(components[!intercept]), names(definitions))
+    if (length(unknown) > 0L)
+      .quitAnalysis(gettextf("%1$s: the term '%2$s' is not specified.", .modelTermsString(model[["title"]], .modelTermsString(model[["name"]])), unknown[1L]))
+
+    operands <- lapply(components[!intercept], function(component) unname(vapply(definitions[component], `[[`, "", "id")))
+
+    model[["components"]]  <- NULL
+    model[["intercept"]]   <- any(intercept)
+    model[["definitions"]] <- unname(definitions[vapply(definitions, `[[`, "", "id") %in% unlist(operands)])
+    model[["terms"]]       <- lapply(seq_along(operands), function(index) list(id = paste0("t", index), operands = operands[[index]]))
+    model
+  }))
+}
+
+# A constant has no variable
+.modelTermsIsConstant <- function(specification) {
+  return(identical(.modelTermsCatalogue()[[.modelTermsString(specification)]][["kind"]], "constant"))
+}
+
+# The definition a row of a TermsSpecification gives. The row has a field for every parameter of every specification,
+# named <specification>_<parameter>: the definition has those of its own specification.
+.modelTermsDefinitionOfRow <- function(row, id) {
+
+  specification <- .modelTermsString(row[["specification"]])
+  definition    <- list(id = id, specification = specification)
+  prefix        <- paste0(specification, "_")
+
+  for (field in names(row)[startsWith(names(row), prefix)])
+    definition[[substring(field, nchar(prefix) + 1L)]] <- row[[field]]
+
+  if (.modelTermsIsConstant(specification))
+    definition[["value"]] <- suppressWarnings(as.numeric(definition[["value"]]))   # typed: a text field
+  else
+    definition[["variable"]] <- .modelTermsString(row[["variable"]], trim = FALSE)
+
+  return(definition)
+}
+
 # Input -----------------------------------------------------------------------------------------------------------
 
 # The option arrives from JSON: arrays of strings are character vectors or lists. Normalize them once here. Typed

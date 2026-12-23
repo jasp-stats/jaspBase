@@ -2002,3 +2002,41 @@ test_that("offsets are read from JSON: the variable offset has no parameters, th
   null <- sub('"value": 7', '"value": null', json, fixed = TRUE)
   expect_match(mtError(prepareModelTerms(parse(null), data)), "^Model 1: the value of a constant offset must be a finite number")
 })
+
+test_that("the terms of a TermsSpecification, assigned to models by their label, give the same models as definitions", {
+  data <- mtData()
+  row  <- function(...) list(..., log_unused = "", power_exponent = "3", center_center = "mean", offsetConstant_value = "2")
+  options <- list(
+    termsActive = TRUE,
+    terms       = list(row(value = "x", variable = "", specification = "log", label = "log(x)"),
+                       row(value = "z", specification = "none", label = ""),
+                       row(value = "(term) 1", variable = "x", specification = "power", label = "x^3"),
+                       row(value = "(term) 2", variable = "offsetConstant", specification = "offsetConstant", label = "offset(2)"),
+                       row(value = "(term) 3", variable = "", specification = "", label = ""))
+  )
+  models <- list(
+    list(name = "model0", title = "Model 0", components = list("(Intercept)", "log(x)")),
+    list(name = "model1", title = "Model 1", components = list("x^3", "offset(2)", c("log(x)", "z")))
+  )
+
+  specified <- specifiedModelTerms(models, options, "terms")
+  expect_equal(specified[[1]]$intercept, TRUE)
+  expect_equal(specified[[2]]$intercept, FALSE)
+  expect_equal(vapply(specified[[2]]$definitions, `[[`, "", "specification"), c("log", "none", "power", "offsetConstant"))
+  expect_equal(specified[[2]]$definitions[[3]], list(id = "d3", specification = "power", exponent = "3", variable = "x"))
+  expect_equal(specified[[2]]$definitions[[4]], list(id = "d4", specification = "offsetConstant", value = 2))
+
+  prepared <- prepareModelTerms(specified, data)
+  expect_equal(modelTermsFormula(prepared, 1, response = "y"), y ~ log(x), ignore_formula_env = TRUE)
+  expect_equal(prepared$models[[2]]$terms$label, c("x^3", paste("log(x)", "z", sep = interactionSymbol), "offset(2)"))
+  expect_equal(modelTermsConstantOffset(prepared, 2), 2)
+
+  # not active, or no specification: the components are variables
+  options$termsActive <- FALSE
+  expect_equal(specifiedModelTerms(models, options, "terms"), models)
+  expect_equal(specifiedModelTerms(models, list(), "terms"), models)
+
+  options$termsActive <- TRUE
+  models[[1]]$components <- list("sqrt(x)")
+  expect_match(mtError(specifiedModelTerms(models, options, "terms")), "Model 0: the term 'sqrt(x)' is not specified.", fixed = TRUE)
+})
