@@ -9,7 +9,7 @@
 \alias{modelTermsLabels}
 \title{Read the Model Terms of a FactorsForm}
 \usage{
-prepareModelTerms(modelTerms, dataset)
+prepareModelTerms(modelTerms, dataset, extraSpecifications = list())
 
 modelTermsFormula(prepared, model, response = NULL, intercept = NULL)
 
@@ -28,6 +28,9 @@ character vectors or lists.}
 
 \item{dataset}{The fitting data, already restricted by the analysis to the rows it fits. The learned constants
 (mean, median, sd, polynomial coefficients, knots, breaks) are those of these rows, unweighted.}
+
+\item{extraSpecifications}{The specifications of the analysis itself, next to those of this package: a list of entries,
+each with a function that builds the term. See the section below.}
 
 \item{prepared}{An object returned by \code{prepareModelTerms()}.}
 
@@ -138,3 +141,30 @@ analysis. In \code{terms} an offset is a row without columns (\code{offset} is \
 \code{offset(2)}), listed after the other terms. It counts as a term in \code{nested}, so models are nested only when they
 have the same offsets (the same variables and the same constant values).
 }
+\section{Specifications of an analysis}{
+
+An analysis can offer its own specifications (in a form: \code{extraSpecifications} of the QML control TermsSpecification)
+and build their terms itself. An entry of \code{extraSpecifications} is a list with
+\describe{
+\item{\code{name}}{The name of the specification. One with the name of a specification of this package replaces it
+(\code{none}, \code{offset} and \code{offsetConstant} cannot be replaced).}
+\item{\code{kind}}{\code{"continuous"} or \code{"categorical"}: the variables it is for.}
+\item{\code{parameters}}{Its parameters, if it has any, as in the form: a list of lists with \code{name}, \code{type}
+(\code{"number"}, \code{"integer"}, \code{"location"}, \code{"choice"} or \code{"level"}) and \code{default}.}
+\item{\code{sampleDependent}}{\code{TRUE} when a value of the term depends on the whole sample, such as a rank.}
+\item{\code{build}}{\verb{function(variable, parameters, values)}, which gives the term. \code{variable} is the name of the
+variable as a symbol, \code{values} are its fitting data (a factor for a categorical variable), and \code{parameters} is a
+named list: a number for the types number, integer and location (the mean or median of the fitting data, or the
+number given), and a text for a choice and a level (by default the first level).}
+}
+For a continuous variable, \code{build} returns the R expression of the term, e.g. \code{bquote(.(variable)^3)}. What it learns
+from \code{values} must be in the expression as a number, so that new data is treated like the fitting data. The expression
+may use the variable, and functions of base R or of a package given by name (\code{stats::poly()}). For a term with several
+columns, \code{build} may return a list with \code{call} (the expression) and \code{columns} (the labels of the columns).
+
+For a categorical variable, \code{build} returns the coding: a numeric matrix with a row per level and a column per
+coefficient. Its column names say what the coefficients are, e.g. \verb{b vs. a}.
+
+The label of the term is the one the form gave the definition (\code{label}), or else \code{name(variable)}.
+}
+
