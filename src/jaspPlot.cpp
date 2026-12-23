@@ -41,8 +41,12 @@ Json::Value jaspPlot::dataEntry(std::string & errorMessage) const
 	data["name"]				= getUniqueNestedName();
 	data["editOptions"]			= _editOptions;
 	data["reasonNotEditable"]	= _editOptions.get("reasonNotEditable", "unknown reason");
-	data["errorType"]			= _editOptions.get("errorType", "fatalError");
-	data["editable"]			= !_editOptions.isNull() && data["errorType"] == "success";
+	//editStatus is the STATUS of the edit-options computation, shared by both producer
+	//paths in jaspGraphs: success means the plot is editable, fatalError/validationError
+	//mean it is not (with reasonNotEditable carrying the why). Absent editOptions (a
+	//genuinely broken plot) keeps the fatalError default.
+	data["editStatus"]			= _editOptions.get("editStatus", "fatalError");
+	data["editable"]			= !_editOptions.isNull() && data["editStatus"] == "success";
 
 	data["interactive"]				= _interactive;
 	data["interactiveConvertError"]	= _interactiveConvertError;
@@ -314,8 +318,11 @@ std::string jaspPlot::toHtml() const
 
 Rcpp::List jaspPlot::toRObject()
 {
-	Rcpp::List lst = Rcpp::List::create(Rcpp::Named("plotObject") = getPlotObject());
-	lst.attr("title") = _title;
+	// The analysis built the plot with encoded column names: give it decoded, as JASP draws it (see .decodedPlotObject)
+	static Rcpp::Function decodedPlotObject = Rcpp::Environment::namespace_env("jaspBase")[".decodedPlotObject"];
+
+	Rcpp::List lst = Rcpp::List::create(Rcpp::Named("plotObject") = decodedPlotObject(getPlotObject()));
+	lst.attr("title") = decodeColumnNames(_title);
 	lst.attr("class") = Rcpp::CharacterVector({"jaspPlotWrapper", "jaspWrapper"});
 
 	// Include the export field so RoboReport and other RDS consumers can

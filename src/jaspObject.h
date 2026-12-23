@@ -110,7 +110,7 @@ public:
 		{
 			colNamesList = !colNamesRObject.isNULL()  ? colNamesRObject : kolnamesRObject;
 
-			for(size_t col=0; col<colNamesList.size(); col++)
+			for(size_t col=0;col<size_t(colNamesList.size()); col++)
 				colNamesVec.push_back(Rcpp::as<std::string>(colNamesList[col]));
 		}
 

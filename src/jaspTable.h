@@ -175,7 +175,7 @@ protected:
 
 	Json::Value	schemaJson(Json::Value tmpFootnotesFull)	const;
 	Json::Value	rowsJson(Json::Value tmpFootnotesFull)		const;
-	jaspTableColumnType deriveColumnType(int col)			const;
+	jaspTableColumnType deriveColumnType(int col, bool infinitiesAreNumbers = false)			const;
 
 	std::map<std::string, size_t> mapColNamesToIndices()	const;
 	std::map<std::string, size_t> mapRowNamesToIndices()	const;
@@ -324,7 +324,7 @@ protected:
 
 	void setRowNamesWhereApplicable(std::vector<std::string> rowNamesList)
 	{
-		for(size_t row=0; row<rowNamesList.size(); row++)
+		for(size_t row=0; row<size_t(rowNamesList.size()); row++)
 		{
 			if(rowNamesList[row] != "" && (_rowNames.rowCount() <= row || _rowNames[row] == "")) //Add new rowNames or overwrite unset ones but if the user took the trouble to manually set it then just leave it I guess?
 				_rowNames[row] = rowNamesList[row];
@@ -353,7 +353,7 @@ protected:
 		{
 			rowNamesList = !rowNamesRObject.isNULL()  ? rowNamesRObject : rijnamesRObject;
 
-			for(size_t row=0; row<rowNamesList.size(); row++)
+			for(size_t row=0; row<size_t(rowNamesList.size()); row++)
 			{
 				rowNamesVec.push_back(Rcpp::as<std::string>(rowNamesList[row]));
 
@@ -374,7 +374,7 @@ protected:
 		{
 			colNamesList = !colNamesRObject.isNULL()  ? colNamesRObject : kolnamesRObject;
 
-			for(size_t col=0; col<colNamesList.size(); col++)
+			for(size_t col=0;col<size_t(colNamesList.size()); col++)
 				if(colNamesList[col] != "" && (_colNames.rowCount() <= col + columnOffset || _colNames[col + columnOffset] == "")) //Add new columnNames or overwrite unset ones but if the user took the trouble to manually set it then just leave it I guess?
 					_colNames[col + columnOffset] = colNamesList[col];
 		}
@@ -383,7 +383,7 @@ protected:
 		{
 			rowNamesList = !rowNamesRObject.isNULL() ? rowNamesRObject : rijnamesRObject;
 
-			for(size_t row=0; row<rowNamesList.size(); row++)
+			for(size_t row=0; row<size_t(rowNamesList.size()); row++)
 				if(rowNamesList[row] != "" && (_rowNames.rowCount() <= row + rowOffset || _rowNames[row + rowOffset] == "")) //Add new rowNames or overwrite unset ones but if the user took the trouble to manually set it then just leave it I guess?
 					_rowNames[row + rowOffset] = rowNamesList[row];
 		}

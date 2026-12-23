@@ -46,7 +46,7 @@ else
 	)
 
 	if [ "${GITHUB_JASP_DESKTOP_FILES}" == "" ]; then
-		GITHUB_JASP_DESKTOP_FILES="https://raw.githubusercontent.com/boutinb/jasp-desktop/refs/heads/removeColumnEncoderModule"
+		GITHUB_JASP_DESKTOP_FILES="https://raw.githubusercontent.com/jasp-stats/jasp-desktop/refs/heads/development"
 	fi
 
 	rm -rf "${COMMON_DIR}"
