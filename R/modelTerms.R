@@ -101,6 +101,8 @@
 #'   character vectors or lists.
 #' @param dataset The fitting data, already restricted by the analysis to the rows it fits. The learned constants
 #'   (mean, median, sd, polynomial coefficients, knots, breaks) are those of these rows, unweighted.
+#' @param extraSpecifications The specifications of the analysis itself, next to those of this package: a list of entries,
+#'   each with a function that builds the term. See the section below.
 #' @param prepared An object returned by `prepareModelTerms()`.
 #' @param model The position or the `name` of one of the prepared models.
 #' @param response Names of the response column(s) for a two-sided formula; several names give `cbind(...)`.
@@ -167,6 +169,31 @@
 #' `offset(2)`), listed after the other terms. It counts as a term in `nested`, so models are nested only when they
 #' have the same offsets (the same variables and the same constant values).
 #'
+#' @section Specifications of an analysis:
+#' An analysis can offer its own specifications (in a form: `extraSpecifications` of the QML control TermsSpecification)
+#' and build their terms itself. An entry of `extraSpecifications` is a list with
+#' \describe{
+#'   \item{\code{name}}{The name of the specification. One with the name of a specification of this package replaces it
+#'     (`none`, `offset` and `offsetConstant` cannot be replaced).}
+#'   \item{\code{kind}}{`"continuous"` or `"categorical"`: the variables it is for.}
+#'   \item{\code{parameters}}{Its parameters, if it has any, as in the form: a list of lists with `name`, `type`
+#'     (`"number"`, `"integer"`, `"location"`, `"choice"` or `"level"`) and `default`.}
+#'   \item{\code{sampleDependent}}{`TRUE` when a value of the term depends on the whole sample, such as a rank.}
+#'   \item{\code{build}}{`function(variable, parameters, values)`, which gives the term. `variable` is the name of the
+#'     variable as a symbol, `values` are its fitting data (a factor for a categorical variable), and `parameters` is a
+#'     named list: a number for the types number, integer and location (the mean or median of the fitting data, or the
+#'     number given), and a text for a choice and a level (by default the first level).}
+#' }
+#' For a continuous variable, `build` returns the R expression of the term, e.g. `bquote(.(variable)^3)`. What it learns
+#' from `values` must be in the expression as a number, so that new data is treated like the fitting data. The expression
+#' may use the variable, and functions of base R or of a package given by name (`stats::poly()`). For a term with several
+#' columns, `build` may return a list with `call` (the expression) and `columns` (the labels of the columns).
+#'
+#' For a categorical variable, `build` returns the coding: a numeric matrix with a row per level and a column per
+#' coefficient. Its column names say what the coefficients are, e.g. `b vs. a`.
+#'
+#' The label of the term is the one the form gave the definition (`label`), or else `name(variable)`.
+#'
 #' @returns `prepareModelTerms()` returns an object of class `jaspModelTerms`, a list with
 #' \itemize{
 #'   \item{\code{advanced}}{ Whether any model has `definitions`.}
@@ -194,12 +221,12 @@
 #' the constant offsets of the model (`0` without), a single number that is not in `modelTermsFormula()`.
 #' @rdname prepareModelTerms
 #' @export
-prepareModelTerms <- function(modelTerms, dataset) {
+prepareModelTerms <- function(modelTerms, dataset, extraSpecifications = list()) {
 
   if (!is.data.frame(dataset))
     stop("`dataset` must be a data frame.", call. = FALSE)
 
-  models   <- .modelTermsNormalize(modelTerms)
+  models   <- .modelTermsNormalize(modelTerms, .modelTermsExtraSpecifications(extraSpecifications))
   advanced <- any(vapply(models, function(model) !is.null(model[["definitions"]]), logical(1L)))
 
   # The levels of a categorical variable are learned once for all models: they define its coding and the levels
@@ -300,6 +327,92 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
   return(labels)
 }
 
+#' Combine the Models of a List with the Terms of a TermsSpecification
+#'
+#' @description In a form, the QML control TermsSpecification defines terms (a variable with a specification, or a
+#' constant), and a plain list, such as a FactorsForm, assigns them to models by their label. This function gives the
+#' models in the shape [prepareModelTerms()] reads: every model with the `definitions`, `terms` and `intercept` it uses.
+#'
+#' @param modelTerms The option value of the FactorsForm: a list of models, each a list with `name`, `title` and
+#'   `components` (one character vector per term). The components are labels of terms, or `"(Intercept)"`.
+#' @param options The options of the analysis, with those of the TermsSpecification.
+#' @param name The name of the TermsSpecification. Its options are `name` (a row per term: for every variable, then the rows
+#'   the user added, which have their own `variable`) and `<name>Active`.
+#'
+#' @returns `modelTerms` with `definitions`, `terms` and `intercept` in place of `components`; unchanged when the
+#'   specification is not active (or absent): its components are then variables. A component that is not the label of a
+#'   term is an error.
+#' @export
+specifiedModelTerms <- function(modelTerms, options, name) {
+
+  if (!isTRUE(options[[paste0(name, "Active")]]))
+    return(modelTerms)
+
+  decode <- function(labels) decodeColNames(as.character(unlist(labels, use.names = FALSE)))
+
+  # The key of an added row (`value`) is not a variable: such a row picks one. Until it did, it gives a term no model uses.
+  rows <- lapply(options[[name]], function(row) {
+    if (!nzchar(.modelTermsString(row[["variable"]], trim = FALSE)))
+      row[["variable"]] <- row[["value"]]
+    row
+  })
+
+  # A row without label gives its variable. (A label that is the name of a column would have been encoded as that column, so
+  # the form leaves it out.) A constant without label is not finished.
+  labels <- vapply(rows, function(row) {
+    label <- .modelTermsString(row[["label"]], trim = FALSE)
+    if (nzchar(label) || .modelTermsIsConstant(row[["specification"]])) label else .modelTermsString(row[["variable"]], trim = FALSE)
+  }, "")
+  rows   <- rows[nzchar(labels)]
+
+  definitions        <- lapply(seq_along(rows), function(index) .modelTermsDefinitionOfRow(rows[[index]], paste0("d", index)))
+  names(definitions) <- decode(labels[nzchar(labels)])
+
+  return(lapply(modelTerms, function(model) {
+    components <- Filter(length, lapply(model[["components"]], decode))
+    intercept  <- vapply(components, identical, TRUE, "(Intercept)")
+
+    unknown <- setdiff(unlist(components[!intercept]), names(definitions))
+    if (length(unknown) > 0L)
+      .quitAnalysis(gettextf("%1$s: the term '%2$s' is not specified.", .modelTermsString(model[["title"]], .modelTermsString(model[["name"]])), unknown[1L]))
+
+    operands <- lapply(components[!intercept], function(component) unname(vapply(definitions[component], `[[`, "", "id")))
+
+    model[["components"]]  <- NULL
+    model[["intercept"]]   <- any(intercept)
+    model[["definitions"]] <- unname(definitions[vapply(definitions, `[[`, "", "id") %in% unlist(operands)])
+    model[["terms"]]       <- lapply(seq_along(operands), function(index) list(id = paste0("t", index), operands = operands[[index]]))
+    model
+  }))
+}
+
+# A constant has no variable
+.modelTermsIsConstant <- function(specification) {
+  return(identical(.modelTermsCatalogue()[[.modelTermsString(specification)]][["kind"]], "constant"))
+}
+
+# The definition a row of a TermsSpecification gives. The row has a field for every parameter of every specification,
+# named <specification>_<parameter>: the definition has those of its own specification.
+.modelTermsDefinitionOfRow <- function(row, id) {
+
+  specification <- .modelTermsString(row[["specification"]])
+  definition    <- list(id = id, specification = specification)
+  prefix        <- paste0(specification, "_")
+  label         <- .modelTermsString(row[["label"]], trim = FALSE)
+  if (nzchar(label))
+    definition[["label"]] <- label   # read for a specification of the analysis only: the others compute theirs
+
+  for (field in names(row)[startsWith(names(row), prefix)])
+    definition[[substring(field, nchar(prefix) + 1L)]] <- row[[field]]
+
+  if (.modelTermsIsConstant(specification))
+    definition[["value"]] <- suppressWarnings(as.numeric(definition[["value"]]))   # typed: a text field
+  else
+    definition[["variable"]] <- .modelTermsString(row[["variable"]], trim = FALSE)
+
+  return(definition)
+}
+
 # Input -----------------------------------------------------------------------------------------------------------
 
 # The option arrives from JSON: arrays of strings are character vectors or lists. Normalize them once here. Typed
@@ -313,7 +426,7 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
   return(if (trim) trimws(value[1L]) else value[1L])
 }
 
-.modelTermsNormalize <- function(modelTerms) {
+.modelTermsNormalize <- function(modelTerms, extraSpecifications = list()) {
 
   if (is.null(modelTerms))
     modelTerms <- list()
@@ -335,6 +448,7 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
         for (key in c("id", "specification", "restriction"))
           definition[[key]] <- .modelTermsString(definition[[key]])
         definition[["variable"]] <- .modelTermsString(definition[["variable"]], trim = FALSE)
+        definition[["extra"]]    <- extraSpecifications[[definition[["specification"]]]]   # NULL: one of this package
         definition
       })
       terms <- lapply(model[["terms"]], function(term)
@@ -677,7 +791,7 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 
   # Indicator coding has a column for every level, which add up to the intercept
   if (model[["intercept"]])
-    for (id in used[vapply(definitions[used], function(definition) definition[["specification"]] == "indicator", TRUE)])
+    for (id in used[vapply(definitions[used], function(definition) definition[["specification"]] == "indicator" && is.null(definition[["extra"]]), TRUE)])
       .quitAnalysis(gettextf("%1$s: the indicator coding of '%2$s' (one column per level) needs a model without intercept.",
                              title, decodeColNames(definitions[[id]][["variable"]])))
 
@@ -787,7 +901,9 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 .modelTermsKey <- function(definition, parameters) {
 
   keys       <- as.character(names(parameters))
-  parameters <- parameters[sort(keys[!endsWith(keys, "Text")])]   # the parsed values; the typed texts may differ ("10", "5+5")
+  if (is.null(definition[["extra"]]))
+    keys     <- keys[!endsWith(keys, "Text")]   # the parsed values; the typed texts may differ ("10", "5+5")
+  parameters <- parameters[sort(keys)]   # the parsed values; the typed texts may differ ("10", "5+5")
   values     <- vapply(parameters, function(value) if (is.numeric(value)) format(value, digits = 17L) else as.character(value), "")
 
   return(paste(c(definition[["variable"]], definition[["specification"]], values), collapse = "|"))
@@ -800,7 +916,7 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 # specification needs an entry there and here: its parameters (.modelTermsParameters()) and its columns
 # (.modelTermsContinuousVersion(), or .modelTermsCoding() and .modelTermsCodingParts() for a coding); a new domain also
 # .modelTermsInvalid() and .modelTermsCheckValues(); a sample-dependent one .modelTermsVersion(). Tests check that every
-# entry has a builder and a label.
+# entry has a builder and a label. An analysis can add specifications of its own (.modelTermsExtraSpecifications()).
 .modelTermsCatalogueCache <- new.env(parent = emptyenv())
 
 .modelTermsCataloguePath <- function() system.file("modelTermSpecifications.json", package = "jaspBase")
@@ -841,6 +957,9 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 # short text of the choice, {parameter|number} the number written shortest (.modelTermsShortest()), and [ ... ] is left out while every
 # parameter in it has its default (a reference level: the first level). `levels`: those of a categorical variable.
 .modelTermsLabel <- function(definition, levels = NULL) {
+
+  if (!is.null(definition[["extra"]]))
+    return(.modelTermsExtraLabel(definition))
 
   specification <- definition[["specification"]]
   isLevel       <- function(name) identical(.modelTermsParameter(specification, name)[["type"]], "level")
@@ -983,6 +1102,9 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 # takes its default from the catalogue.
 .modelTermsParameters <- function(definition, title) {
 
+  if (!is.null(definition[["extra"]]))
+    return(.modelTermsExtraParameters(definition, title))
+
   specification <- definition[["specification"]]
   if (is.null(.modelTermsCatalogue()[[specification]]))
     .quitAnalysis(gettextf("%1$s: '%2$s' is not a known term specification.", title, specification))
@@ -1064,7 +1186,8 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
   specification <- definition[["specification"]]
   name          <- decodeColNames(variable)
   parameters    <- .modelTermsParameters(definition, title)
-  categorical   <- specification %in% .modelTermsSpecificationsOf("categorical")
+  extra         <- definition[["extra"]]
+  categorical   <- if (is.null(extra)) specification %in% .modelTermsSpecificationsOf("categorical") else extra[["kind"]] == "categorical"
 
   if (!variable %in% names(data))
     .quitAnalysis(gettextf("%1$s: the data has no variable '%2$s'.", title, name))
@@ -1076,19 +1199,24 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
     else
       gettextf("%1$s: %2$s needs a continuous variable, but '%3$s' is nominal.", title, label, name))
 
-  version <- if (categorical)
+  if (!is.null(extra))
+    parameters <- .modelTermsExtraLearned(extra, parameters, x, levels[[variable]])
+
+  version <- if (!is.null(extra))
+    .modelTermsExtraVersion(extra, parameters, variable, x, levels[[variable]], label, title)
+  else if (categorical)
     .modelTermsCategoricalVersion(specification, parameters, variable, x, levels[[variable]], title)
   else
     .modelTermsContinuousVersion(specification, parameters, variable, x, label, title)
 
   version[["label"]]           <- label
   version[["columns"]]         <- if (is.null(version[["columns"]])) label else version[["columns"]]   # one column: the term
-  version[["sampleDependent"]] <- specification %in% c("rank", "normalScores")
+  version[["sampleDependent"]] <- if (is.null(extra)) specification %in% c("rank", "normalScores") else isTRUE(extra[["sampleDependent"]])
   version[["id"]]              <- definition[["id"]]
   version[["variable"]]        <- variable
   version[["specification"]]   <- specification
   version[["categorical"]]     <- categorical
-  version[["key"]]             <- if (categorical) paste(c(variable, specification, version[["reference"]]), collapse = "|")
+  version[["key"]]             <- if (categorical && is.null(extra)) paste(c(variable, specification, version[["reference"]]), collapse = "|")
                                   else .modelTermsKey(definition, parameters)
   if (categorical)
     return(version)
@@ -1104,21 +1232,29 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
   return(version)
 }
 
+# The variable of a continuous version must be numeric and, for one that learns from its values, finite
+.modelTermsCheckContinuous <- function(x, label, term, title, finite = TRUE) {
+
+  if (!is.numeric(x))
+    .quitAnalysis(gettextf("%1$s: %2$s needs a numeric variable, but '%3$s' is not numeric.", title, term, label))
+  count <- sum(!is.finite(x))
+  if (finite && count > 0L)
+    .quitAnalysis(sprintf(ngettext(count,
+                                   "%1$s: %2$s needs finite values of %3$s; %4$d value is missing or infinite.",
+                                   "%1$s: %2$s needs finite values of %3$s; %4$d values are missing or infinite."),
+                          title, term, label, count))
+
+  return(invisible())
+}
+
 # The call and the domain of a continuous version; `columns` only for a specification with several columns (the column
 # of the others is labelled as the term). `term` is the label of the term, for messages.
 .modelTermsContinuousVersion <- function(specification, parameters, variable, x, term, title) {
 
   label  <- decodeColNames(variable)
   symbol <- as.name(variable)
-  if (!is.numeric(x))
-    .quitAnalysis(gettextf("%1$s: %2$s needs a numeric variable, but '%3$s' is not numeric.", title, term, label))
   # `none` and an offset take the values as they are, also when they are missing; the others learn from them
-  count <- sum(!is.finite(x))
-  if (!specification %in% c("none", "offset") && count > 0L)
-    .quitAnalysis(sprintf(ngettext(count,
-                                   "%1$s: %2$s needs finite values of %3$s; %4$d value is missing or infinite.",
-                                   "%1$s: %2$s needs finite values of %3$s; %4$d values are missing or infinite."),
-                          title, term, label, count))
+  .modelTermsCheckContinuous(x, label, term, title, finite = !specification %in% c("none", "offset"))
 
   domain  <- "none"
   unit    <- NULL
@@ -1333,7 +1469,10 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
     openUnit    = values <= 0 | values >= 1,
     unit        = values < 0 | values > 1,
     temperature = .modelTermsKelvin(values, version[["domain"]][["unit"]]) <= 0,
-    finite      = !is.finite(suppressWarnings(eval(version[["call"]], stats::setNames(list(values), version[["variable"]]), baseenv()))),
+    finite      = {
+      computed <- suppressWarnings(eval(version[["call"]], stats::setNames(list(values), version[["variable"]]), baseenv()))
+      if (is.matrix(computed)) rowSums(!is.finite(computed)) > 0 else !is.finite(computed)
+    },
     rep(FALSE, length(values))
   ))
 }
@@ -1416,6 +1555,19 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 
 # Factor codings ---------------------------------------------------------------------------------------------------
 
+# The variable of a coding needs two levels or more, with a name, and no missing values
+.modelTermsCheckCategorical <- function(x, levels, label, title) {
+
+  if (length(levels) < 2L)
+    .quitAnalysis(gettextf("%1$s: the nominal variable '%2$s' needs at least two levels in the fitting data.", title, label))
+  if (any(!nzchar(levels)))
+    .quitAnalysis(gettextf("%1$s: the nominal variable '%2$s' has an empty level.", title, label))
+  if (anyNA(x))
+    .quitAnalysis(gettextf("%1$s: the nominal variable '%2$s' has missing values.", title, label))
+
+  return(invisible())
+}
+
 # The coded matrix of a factor, as a call with the levels of the fitting data embedded:
 #   structure(stats::contr.treatment(k, base = b), dimnames = list(<levels>, NULL))[as.character(f), , drop = FALSE]
 # Indexing by the level label stops with an error for a level that was not in the fitting data.
@@ -1423,12 +1575,7 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
 
   label <- decodeColNames(variable)
   size  <- length(levels)
-  if (size < 2L)
-    .quitAnalysis(gettextf("%1$s: the nominal variable '%2$s' needs at least two levels in the fitting data.", title, label))
-  if (any(!nzchar(levels)))
-    .quitAnalysis(gettextf("%1$s: the nominal variable '%2$s' has an empty level.", title, label))
-  if (anyNA(x))
-    .quitAnalysis(gettextf("%1$s: the nominal variable '%2$s' has missing values.", title, label))
+  .modelTermsCheckCategorical(x, levels, label, title)
 
   reference <- levels[1L]
   if (specification %in% c("treatment", "simple") && nzchar(parameters[["reference"]])) {
@@ -1440,10 +1587,15 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
     reference <- levels[size]
 
   coded      <- call("structure", .modelTermsCoding(specification, size, match(reference, levels)), dimnames = call("list", .modelTermsVector(levels), NULL))
-  expression <- substitute(CODED[as.character(VARIABLE), , drop = FALSE], list(CODED = coded, VARIABLE = as.name(variable)))
+  expression <- .modelTermsCodedCall(coded, variable)
   parts      <- .modelTermsCodingParts(specification, levels, reference)
 
   return(list(call = expression, columns = paste0(label, " (", parts, ")"), domain = list(kind = "none"), reference = reference))
+}
+
+# The rows of a coded matrix (with the levels as row names) for the values of a factor
+.modelTermsCodedCall <- function(coded, variable) {
+  return(substitute(CODED[as.character(VARIABLE), , drop = FALSE], list(CODED = coded, VARIABLE = as.name(variable))))
 }
 
 # The coding matrix of a factor with `size` levels (one row per level, one column per coefficient) as a call.
@@ -1487,6 +1639,133 @@ modelTermsLabels <- function(prepared, model, coefficientNames) {
     orthogonalPolynomial = vapply(seq_len(size - 1L), function(index)
       if (index <= 3L) c(gettext("linear"), gettext("quadratic"), gettext("cubic"))[index] else gettextf("degree %d", index), "")
   ))
+}
+
+# Specifications of an analysis ------------------------------------------------------------------------------------
+
+# The entries an analysis gives, by name. A wrong entry is a mistake of the analysis, not of the user.
+.modelTermsExtraSpecifications <- function(extraSpecifications) {
+
+  names <- vapply(extraSpecifications, function(entry) .modelTermsString(entry[["name"]]), "")
+  if (any(!nzchar(names)) || anyDuplicated(names))
+    stop("The extra specifications need unique, nonempty names.", call. = FALSE)
+
+  for (entry in extraSpecifications) {
+    name <- entry[["name"]]
+    if (name %in% c("none", "offset", "offsetConstant"))
+      stop("The specification '", name, "' cannot be replaced.", call. = FALSE)
+    if (!isTRUE(entry[["kind"]] %in% c("continuous", "categorical")))
+      stop("The kind of the extra specification '", name, "' must be \"continuous\" or \"categorical\".", call. = FALSE)
+    if (!is.function(entry[["build"]]))
+      stop("The extra specification '", name, "' needs a function `build`.", call. = FALSE)
+    for (parameter in entry[["parameters"]])
+      if (!nzchar(.modelTermsString(parameter[["name"]])) || !.modelTermsExtraType(parameter) %in% c("number", "integer", "location", "choice", "level"))
+        stop("A parameter of the extra specification '", name, "' has no name or an unknown type.", call. = FALSE)
+  }
+
+  return(stats::setNames(as.list(extraSpecifications), names))
+}
+
+.modelTermsExtraType <- function(parameter) .modelTermsString(parameter[["type"]], "number")   # as in the form
+
+# The label the form gave the term
+.modelTermsExtraLabel <- function(definition) {
+
+  label <- decodeColNames(.modelTermsString(definition[["label"]], trim = FALSE))
+
+  return(if (nzchar(label)) label else sprintf("%s(%s)", definition[["specification"]], decodeColNames(definition[["variable"]])))
+}
+
+# The settings of a definition, checked and parsed as those of the specifications of this package; independent of the data
+.modelTermsExtraParameters <- function(definition, title) {
+
+  parameters <- definition[["extra"]][["parameters"]]
+  values     <- lapply(parameters, function(parameter) {
+    name        <- parameter[["name"]]
+    description <- .modelTermsString(parameter[["title"]], name)
+    default     <- .modelTermsString(parameter[["default"]])
+    switch(.modelTermsExtraType(parameter),
+           number   = .modelTermsNumber(definition, name, description, "", function(value) TRUE, title, default)[["value"]],
+           integer  = .modelTermsNumber(definition, name, description, gettext("must be a whole number"), function(value) value == round(value), title, default)[["value"]],
+           location = .modelTermsLocationText(definition, name, description, title, default),
+           level    = .modelTermsString(definition[[name]], trim = FALSE),
+           choice   = .modelTermsString(definition[[name]], default))
+  })
+
+  return(stats::setNames(values, vapply(parameters, `[[`, "", "name")))
+}
+
+# The settings that need the data: a location is a number, and a level is by default the first one
+.modelTermsExtraLearned <- function(extra, parameters, x, levels) {
+
+  for (parameter in extra[["parameters"]]) {
+    name <- parameter[["name"]]
+    type <- .modelTermsExtraType(parameter)
+    if (type == "location" && is.numeric(x))
+      parameters[[name]] <- .modelTermsLocation(parameters[[name]], x)
+    if (type == "level" && !nzchar(parameters[[name]]) && length(levels) > 0L)
+      parameters[[name]] <- levels[1L]
+  }
+
+  return(parameters)
+}
+
+.modelTermsExtraVersion <- function(extra, parameters, variable, x, levels, term, title) {
+
+  label       <- decodeColNames(variable)
+  categorical <- extra[["kind"]] == "categorical"
+  if (categorical) {
+    .modelTermsCheckCategorical(x, levels, label, title)
+    for (parameter in Filter(function(parameter) .modelTermsExtraType(parameter) == "level", extra[["parameters"]]))
+      if (!parameters[[parameter[["name"]]]] %in% levels)
+        .quitAnalysis(gettextf("%1$s: the reference level '%2$s' of '%3$s' is not in the fitting data.", title, parameters[[parameter[["name"]]]], label))
+  } else
+    .modelTermsCheckContinuous(x, label, term, title)
+
+  built <- extra[["build"]](as.name(variable), parameters, x)
+
+  if (categorical) {
+    if (!is.matrix(built) || !is.numeric(built) || nrow(built) != length(levels) || ncol(built) == 0L || any(!is.finite(built)))
+      stop("`build` of the specification '", extra[["name"]], "' must return a numeric matrix with a row per level.", call. = FALSE)
+    parts <- if (is.null(colnames(built))) seq_len(ncol(built)) else colnames(built)
+    coded <- call("structure", .modelTermsVector(as.numeric(built)), dim = .modelTermsVector(dim(built)),
+                  dimnames = call("list", .modelTermsVector(levels), NULL))
+    return(list(call = .modelTermsCodedCall(coded, variable), columns = paste0(label, " (", parts, ")"), domain = list(kind = "none")))
+  }
+
+  columns <- if (is.list(built)) built[["columns"]]
+  if (is.list(built))
+    built <- built[["call"]]
+  if (!is.call(built) && !is.name(built))
+    stop("`build` of the specification '", extra[["name"]], "' must return an expression.", call. = FALSE)
+
+  # An operator, or offset(), means something else in a formula
+  if (is.call(built) && is.name(built[[1L]]) && as.character(built[[1L]]) %in% c("+", "-", "*", "/", "^", ":", "%in%", "|", "~", "(", "offset"))
+    built <- call("I", built)
+  built <- .modelTermsEmbed(built)
+
+  values <- tryCatch(suppressWarnings(eval(built, stats::setNames(list(x), variable), baseenv())), error = function(e) conditionMessage(e))
+  if (is.character(values) || NROW(values) != length(x))
+    .quitAnalysis(gettextf("%1$s: %2$s cannot be computed for the fitting data.", title, term))
+  if (is.null(columns) && NCOL(values) > 1L)
+    columns <- paste0(term, " (", seq_len(NCOL(values)), ")")
+
+  return(list(call = built, columns = columns, domain = list(kind = "finite"), offset = FALSE))
+}
+
+# The vectors in an expression as calls to c() (see .modelTermsVector())
+.modelTermsEmbed <- function(node) {
+
+  if (is.call(node)) {
+    for (index in seq_along(node))
+      if (is.call(node[[index]]) || (is.atomic(node[[index]]) && length(node[[index]]) > 1L))
+        node[[index]] <- .modelTermsEmbed(node[[index]])
+  } else if (is.matrix(node))
+    node <- call("structure", .modelTermsVector(as.vector(node)), dim = .modelTermsVector(dim(node)))
+  else if (is.atomic(node) && length(node) > 1L)
+    node <- .modelTermsVector(node)
+
+  return(node)
 }
 
 # Restrictions ----------------------------------------------------------------------------------------------------

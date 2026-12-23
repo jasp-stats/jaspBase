@@ -2002,3 +2002,136 @@ test_that("offsets are read from JSON: the variable offset has no parameters, th
   null <- sub('"value": 7', '"value": null', json, fixed = TRUE)
   expect_match(mtError(prepareModelTerms(parse(null), data)), "^Model 1: the value of a constant offset must be a finite number")
 })
+
+test_that("the terms of a TermsSpecification, assigned to models by their label, give the same models as definitions", {
+  data <- mtData()
+  row  <- function(...) list(..., log_unused = "", power_exponent = "3", center_center = "mean", offsetConstant_value = "2")
+  options <- list(
+    termsActive = TRUE,
+    terms       = list(row(value = "x", variable = "", specification = "log", label = "log(x)"),
+                       row(value = "z", specification = "none", label = ""),
+                       row(value = "(term) 1", variable = "x", specification = "power", label = "x^3"),
+                       row(value = "(term) 2", variable = "offsetConstant", specification = "offsetConstant", label = "offset(2)"),
+                       row(value = "(term) 3", variable = "", specification = "", label = ""))
+  )
+  models <- list(
+    list(name = "model0", title = "Model 0", components = list("(Intercept)", "log(x)")),
+    list(name = "model1", title = "Model 1", components = list("x^3", "offset(2)", c("log(x)", "z")))
+  )
+
+  specified <- specifiedModelTerms(models, options, "terms")
+  expect_equal(specified[[1]]$intercept, TRUE)
+  expect_equal(specified[[2]]$intercept, FALSE)
+  expect_equal(vapply(specified[[2]]$definitions, `[[`, "", "specification"), c("log", "none", "power", "offsetConstant"))
+  expect_equal(specified[[2]]$definitions[[3]], list(id = "d3", specification = "power", label = "x^3", exponent = "3", variable = "x"))
+  expect_equal(specified[[2]]$definitions[[4]], list(id = "d4", specification = "offsetConstant", label = "offset(2)", value = 2))
+
+  prepared <- prepareModelTerms(specified, data)
+  expect_equal(modelTermsFormula(prepared, 1, response = "y"), y ~ log(x), ignore_formula_env = TRUE)
+  expect_equal(prepared$models[[2]]$terms$label, c("x^3", paste("log(x)", "z", sep = interactionSymbol), "offset(2)"))
+  expect_equal(modelTermsConstantOffset(prepared, 2), 2)
+
+  # not active, or no specification: the components are variables
+  options$termsActive <- FALSE
+  expect_equal(specifiedModelTerms(models, options, "terms"), models)
+  expect_equal(specifiedModelTerms(models, list(), "terms"), models)
+
+  options$termsActive <- TRUE
+  models[[1]]$components <- list("sqrt(x)")
+  expect_match(mtError(specifiedModelTerms(models, options, "terms")), "Model 0: the term 'sqrt(x)' is not specified.", fixed = TRUE)
+})
+
+# Specifications of an analysis -----------------------------------------------------------------------------------
+
+mtExtra <- list(
+  list(name = "shiftedPower", kind = "continuous",
+       parameters = list(list(name = "exponent", type = "number", default = 3), list(name = "center", type = "location", default = "mean")),
+       build = function(variable, parameters, values) bquote((.(variable) - .(parameters$center))^.(parameters$exponent))),
+  list(name = "waves", kind = "continuous", parameters = list(list(name = "times", type = "integer", default = 2)),
+       build = function(variable, parameters, values) bquote(outer(.(variable), .(as.numeric(seq_len(parameters$times))), function(a, b) sin(a * b)))),
+  list(name = "versusRest", kind = "categorical", parameters = list(list(name = "level", type = "level")),
+       build = function(variable, parameters, values) matrix(+(levels(values) == parameters$level), dimnames = list(NULL, paste(parameters$level, "vs. rest"))))
+)
+
+test_that("an analysis builds the terms of its own specifications", {
+  data     <- mtData()
+  models   <- list(mtModel(list(mtDef("d1", "x", "shiftedPower", exponent = "4/2", center = "median", label = "P(x)"), mtDef("d2", "z", "waves", times = "3"),
+                                mtDef("d3", "f", "versusRest", level = "c"), mtDef("d4", "w", "scale")),
+                           list("d1", "d2", "d3", "d4", c("d1", "d3"))))
+  prepared <- prepareModelTerms(models, data, mtExtra)
+  columns  <- mtByLabel(prepared)
+
+  expect_equal(names(columns), c("P(x)", paste0("waves(z) (", 1:3, ")"), "f (c vs. rest)", "Scale(w)", paste("P(x)", "f (c vs. rest)", sep = mtSeparator)))
+  expect_equal(as.numeric(columns[[1]]), (data$x - median(data$x))^2)
+  expect_equal(as.numeric(columns[[4]]), sin(3 * data$z))
+  expect_equal(as.numeric(columns[[5]]), +(data$f == "c"))
+  expect_equal(as.numeric(columns[[7]]), columns[[1]] * columns[[5]], ignore_attr = TRUE)
+  fit <- mtExpectSameModel(prepared, 1, data)
+  expect_equal(modelTermsLabels(prepared, 1, names(coef(fit))), c("(Intercept)", names(columns)))
+
+  # what it learned is kept for new data, also with one row
+  new <- data.frame(x = 10, z = 3, f = "c", w = 0)
+  expect_equal(as.numeric(mtByLabel(prepared, data = new)[[1]]), (10 - median(data$x))^2)
+  fit <- lm(modelTermsFormula(prepared, 1, response = "y"), data)
+  expect_equal(unname(predict(fit, new)), sum(coef(fit) * as.numeric(as.matrix(modelTermsDesign(prepared, 1, new)))))
+})
+
+test_that("the parameters of an analysis' own specification have their defaults and are checked", {
+  data    <- mtData()
+  columns <- function(...) as.numeric(mtDesign(prepareModelTerms(list(mtModel(list(mtDef("d1", ...)))), data, mtExtra))[[1]])
+  expect_equal(columns("x", "shiftedPower"), (data$x - mean(data$x))^3)
+  expect_equal(columns("x", "shiftedPower", exponent = "", center = "1"), (data$x - 1)^3)
+  expect_equal(columns("f", "versusRest"), +(data$f == "a"))
+
+  expect_match(mtError(columns("x", "shiftedPower", exponent = "b")), "Model 0: exponent for 'x' must be a single finite number")
+  expect_match(mtError(columns("x", "waves", times = "1.5")), "times for 'x' must be a whole number")
+  expect_match(mtError(columns("f", "versusRest", level = "q")), "level 'q' of 'f' is not in the fitting data")
+  expect_match(mtError(columns("f", "waves")), "needs a continuous variable")
+  expect_match(mtError(columns("x", "versusRest")), "needs a nominal variable")
+  expect_match(mtError(columns("w", "shiftedPower", exponent = "0.5")), "is not a finite number for [0-9]+ values of w")
+  data$x[3] <- NA
+  expect_match(mtError(columns("x", "waves")), "needs finite values of x")
+})
+
+test_that("models with an analysis' own specifications are nested, replace those of jaspBase and refuse what they cannot do", {
+  data  <- mtData()
+  x     <- function(id, ...) mtDef(id, "x", "shiftedPower", ...)
+  pair  <- function(first, second) prepareModelTerms(list(mtModel(list(first)), mtModel(list(second, mtDef("d2", "z", "none")), name = "model1", title = "Model 1")), data, mtExtra)$nested
+  expect_true(pair(x("d1", exponent = "2"), x("d1", exponent = "4/2")))
+  expect_false(pair(x("d1", exponent = "2"), x("d1", exponent = "3")))
+  expect_true(pair(mtDef("d1", "f", "versusRest"), mtDef("d1", "f", "versusRest", level = "a")))
+  expect_match(mtError(prepareModelTerms(list(mtModel(list(x("d1", exponent = "2"), x("d2", exponent = "4/2")))), data, mtExtra)), "same settings")
+
+  build <- function(variable, parameters, values) bquote(.(variable) * 10)
+  model <- list(mtModel(list(mtDef("d1", "x", "log"))))
+  expect_equal(as.numeric(mtDesign(prepareModelTerms(model, data, list(list(name = "log", kind = "continuous", build = build))))[[1]]), data$x * 10)
+  expect_equal(as.numeric(mtDesign(prepareModelTerms(model, data))[[1]]), log(data$x))
+
+  ranked <- prepareModelTerms(model, data, list(list(name = "log", kind = "continuous", sampleDependent = TRUE, build = function(variable, parameters, values) bquote(rank(.(variable))))))
+  expect_match(mtError(modelTermsDesign(ranked, 1, data)), "whole sample")
+
+  expect_match(mtError(prepareModelTerms(model, data, list(list(name = "none", kind = "continuous", build = build)))), "cannot be replaced")
+  expect_match(mtError(prepareModelTerms(model, data, list(list(name = "log", kind = "constant", build = build)))), "must be \"continuous\" or \"categorical\"")
+  expect_match(mtError(prepareModelTerms(model, data, list(list(name = "log", kind = "continuous")))), "needs a function `build`")
+  expect_match(mtError(prepareModelTerms(model, data, list(list(name = "log", kind = "continuous", build = function(variable, parameters, values) 1)))), "must return an expression")
+  expect_match(mtError(prepareModelTerms(model, data, list(list(name = "log", kind = "continuous", build = function(variable, parameters, values) quote(q + 1))))), "cannot be computed")
+  expect_match(mtError(prepareModelTerms(list(mtModel(list(mtDef("d1", "x", "unheard")))), data, mtExtra)), "not a known term specification")
+})
+
+test_that("the vectors in the expression of an analysis are part of the term", {
+  # R compares an embedded vector by its first element only: these two would be one term
+  data  <- mtData()
+  spec  <- function(name, breaks) { force(breaks); list(name = name, kind = "continuous", build = function(variable, parameters, values) bquote(findInterval(.(variable), .(breaks)))) }
+  model <- list(mtModel(list(mtDef("d1", "x", "one"), mtDef("d2", "x", "two"))))
+  design <- mtDesign(prepareModelTerms(model, data, list(spec("one", c(1, 2)), spec("two", c(1, 4)))))
+  expect_equal(as.numeric(design[[1]]), findInterval(data$x, c(1, 2)))
+  expect_equal(as.numeric(design[[2]]), findInterval(data$x, c(1, 4)))
+})
+
+test_that("the label of the form is the label of an analysis' own specification", {
+  options <- list(termsActive = TRUE, terms = list(list(value = "x", specification = "shiftedPower", label = "Shifted(x)", shiftedPower_exponent = "2", shiftedPower_center = "mean")))
+  models  <- specifiedModelTerms(list(list(name = "model0", title = "Model 0", components = list("(Intercept)", "Shifted(x)"))), options, "terms")
+  prepared <- prepareModelTerms(models, mtData(), mtExtra)
+  expect_equal(prepared$models[[1]]$terms$label, "Shifted(x)")
+  expect_equal(as.numeric(mtDesign(prepared)[[1]]), with(mtData(), (x - mean(x))^2))
+})
