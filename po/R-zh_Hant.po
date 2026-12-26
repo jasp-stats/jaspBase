@@ -2,8 +2,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jaspBase 0.15\n"
 "POT-Creation-Date: 2026-12-26 03:39\n"
-"PO-Revision-Date: 2026-04-14 06:09+0000\n"
-"Last-Translator: 陳正昌 <chencc99@gmail.com>\n"
+"PO-Revision-Date: 2026-12-27 05:52+0000\n"
+"Last-Translator: 陳正昌 <chencc99@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
 "projects/jasp/jaspbase/zh_Hant/>\n"
 "Language: zh_Hant\n"
@@ -11,7 +11,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Weblate 5.17-dev\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid "<em>Note.</em>"
 msgstr "<em>附註</em>"
@@ -19,9 +19,8 @@ msgstr "<em>附註</em>"
 msgid "no plot object was found"
 msgstr "找不到繪圖物件"
 
-#, fuzzy
 msgid "Module %1$s exports neither %2$s nor %3$s"
-msgstr "%1$s 裡有數值在 [%2$s, %3$s] 此區間之外"
+msgstr "模組 %1$s 未匯出 %2$s 或 %3$s"
 
 msgid "The following problem(s) occurred while running the analysis:"
 msgstr "進行分析時出現以下問題："
@@ -117,263 +116,264 @@ msgid "Could not find message for class %1$s and type %2$s"
 msgstr "無法找到 %1$s 群與 %2$s類的訊息"
 
 msgid "%1$s: the term '%2$s' is not specified."
-msgstr ""
+msgstr "%1$s：未指定項「%2$s」。"
 
 msgid ""
 "%1$s: a rank or normal score depends on the whole sample, so the model "
 "cannot be evaluated for new data."
-msgstr ""
+msgstr "%1$s：等級或常態分數取決於整個樣本，因此無法對新資料評估模型。"
 
 msgid "%1$s: the data has no variable '%2$s'."
-msgstr ""
+msgstr "%1$s：資料中沒有變項「%2$s」。"
 
 msgid "%1$s: the variable '%2$s' must be nominal."
-msgstr ""
+msgstr "%1$s：變項「%2$s」必須是名義變項。"
 
 msgid "%1$s: the nominal variable '%2$s' has missing values."
-msgstr ""
+msgstr "%1$s：名義變項「%1$s」有遺漏值。"
 
 msgid ""
 "%1$s: the data has levels of '%2$s' that are not in the fitting data: %3$s."
-msgstr ""
+msgstr "%1$s：資料中「%2$s」的水準不在配適資料中：%3$s。"
 
 msgid "%1$s: the variable '%2$s' must be numeric."
-msgstr ""
+msgstr "%1$s：變項「%2$s」必須是數值變項。"
 
 msgid "%1$s: the model has terms but no term definitions."
-msgstr ""
+msgstr "%1$s：模型有項但沒有項定義。"
 
 msgid "%1$s: the term definitions need unique, nonempty ids."
-msgstr ""
+msgstr "%1$s：項定義需要唯一且非空的 id。"
 
 msgid "%1$s: the terms need unique, nonempty ids."
-msgstr ""
+msgstr "%1$s：各項需要唯一且非空的 id。"
 
 msgid ""
 "%1$s: the term '%2$s' needs one or more different definitions as operands."
-msgstr ""
+msgstr "%1$s：項「%2$s」需要一個或多個不同的定義作為運算元。"
 
 msgid ""
 "%1$s: the term '%2$s' refers to '%3$s', which is not a term definition of "
 "this model."
-msgstr ""
+msgstr "%1$s：項「%2$s」參照「%3$s」，但後者不是此模型的項定義。"
 
 msgid "%1$s: the definition '%2$s' needs a variable and a specification."
-msgstr ""
+msgstr "%1$s：定義「%2$s」需要一個變項與一個設定。"
 
 msgid ""
 "%1$s: the term '%2$s' is an interaction with %3$s; an offset can only be a "
 "main effect."
-msgstr ""
+msgstr "%1$s：項「%2$s」是與 %3$s 的交互作用；偏移項只能作為主要效果。"
 
 msgid "%1$s: %2$s has no coefficient, so it cannot have a restriction."
-msgstr ""
+msgstr "%1$s： %2$s 沒有係數，因此不能有設限。"
 
 msgid ""
 "%1$s: the indicator coding of '%2$s' (one column per level) needs a model "
 "without intercept."
-msgstr ""
+msgstr "%1$s：「%2$s」的指標編碼（每個水準一個欄位）需要沒有截距的模型。"
 
 msgid ""
 "%1$s: two term definitions give the same term %2$s; use only one of them."
-msgstr ""
+msgstr "%1$s：兩個項定義給出相同的項 %2$s；請僅使用其中之一。"
 
 msgid "%1$s: two terms have the same operands: %2$s."
-msgstr ""
+msgstr "%1$s：兩個項具有相同的運算元：%2$s。"
 
 msgid ""
 "%1$s: the offset of '%2$s' needs a continuous variable, but '%2$s' is "
 "nominal."
-msgstr ""
+msgstr "%1$s：「%2$s」的偏移項需要連續變項，但「%2$s」是名義變項。"
 
 msgid "%1$s: the nominal variable '%2$s' can have only one term definition."
-msgstr ""
+msgstr "%1$s：名義變項「%2$s」只能有一個項定義。"
 
 msgid "%1$s: '%2$s' has two term definitions with the same settings."
-msgstr ""
+msgstr "%1$s：「%2$s」有兩個設定相同的項定義。"
 
 msgid ""
 "%1$s: the term %2$s is too long to be used in a model formula (too many "
 "levels, knots or bins)."
-msgstr ""
+msgstr "%1$s：項 %2$s 過長，無法用於模型公式（水準、節點或分箱過多）。"
 
 msgid ""
 "%1$s: %2$s for '%3$s' must be a single finite number or numeric expression, "
 "not '%4$s'."
-msgstr ""
+msgstr "%1$s：%2$s 對「%3$s」必須是單一有限數值或數值運算式，而非「%4$s」。"
 
 msgid "%1$s: %2$s for '%3$s' %4$s."
-msgstr ""
+msgstr "%1$s: %2$s 對 '%3$s' %4$s."
 
 msgid ""
 "%1$s: %2$s for '%3$s' must be mean, median or a single finite number, not "
 "'%4$s'."
-msgstr ""
+msgstr "%1$s：%2$s 對「%3$s」必須是平均數、中位數或單一有限數值，而非「%4$s」。"
 
 msgid "%1$s: '%2$s' is not a known term specification."
-msgstr ""
+msgstr "%1$s：「%2$s」不是已知的項設定。"
 
 msgid "the center"
-msgstr ""
+msgstr "中心"
 
 msgid "the shift"
-msgstr ""
+msgstr "位移"
 
 msgid "the logarithm base"
-msgstr ""
+msgstr "對數底數"
 
 msgid "must be positive and different from 1"
-msgstr ""
+msgstr "必須為正數且不同於 1"
 
 msgid "the logarithm multiplier"
-msgstr ""
+msgstr "對數乘數"
 
 msgid "must not be 0"
-msgstr ""
+msgstr "不得為 0"
 
 msgid "the exponent"
-msgstr ""
+msgstr "指數"
 
 msgid "the root degree"
-msgstr ""
+msgstr "根次數"
 
 msgid "lambda"
 msgstr ""
 
 msgid "the polynomial degree"
-msgstr ""
+msgstr "多項式次數"
 
 msgid "must be a whole number of at least 1"
-msgstr ""
+msgstr "必須是至少為 1 的整數"
 
 msgid "the degrees of freedom of the spline"
-msgstr ""
+msgstr "樣條的自由度"
 
 msgid "the degree of the spline"
-msgstr ""
+msgstr "樣條的次數"
 
 msgid ""
 "%1$s: the B-spline of '%2$s' needs at least as many degrees of freedom as "
 "its degree (%3$s)."
-msgstr ""
+msgstr "%1$：「%2$」的 B 樣條所需自由度至少須等於其次數（%3$）。"
 
 msgid "the knot"
-msgstr ""
+msgstr "節點"
 
 msgid "the cutoff"
-msgstr ""
+msgstr "切點"
 
-#, fuzzy
 msgid "the number of bins"
-msgstr "在 %s 中發現負值"
+msgstr "組距數量"
 
 msgid "must be a whole number of at least 2"
-msgstr ""
+msgstr "必須是至少為 2 的整數"
 
 msgid "the period"
-msgstr ""
+msgstr "週期"
 
 msgid "must be positive"
-msgstr ""
+msgstr "必須為正數"
 
 msgid "the number of harmonics"
-msgstr ""
+msgstr "諧波數"
 
 msgid "%1$s: '%2$s' is not a known temperature unit."
-msgstr ""
+msgstr "%1$s：「%2$s」不是已知的溫度單位。"
 
 msgid "%1$s: %2$s needs a nominal variable, but '%3$s' is not nominal."
-msgstr ""
+msgstr "%1$s：%2$s 需為名義變項，但「%3$s」不是名義變項。"
 
 msgid "%1$s: %2$s needs a continuous variable, but '%3$s' is nominal."
-msgstr ""
+msgstr "%1$s：%2$s 需為連續變項，但「%3$s」是名義變項。"
 
 msgid "%1$s: %2$s cannot be computed for the fitting data."
-msgstr ""
+msgstr "%1$s：無法為配適資料計算 %2$s。"
 
 msgid "%1$s: %2$s needs a numeric variable, but '%3$s' is not numeric."
-msgstr ""
+msgstr "%1$s：%2$s 需為數值變項，但「%3$s」不是數值變項。"
 
 msgid ""
 "%1$s: Scale(%2$s) needs a standard deviation that is positive; '%2$s' is "
 "constant."
-msgstr ""
+msgstr "%1$s：Scale(%2$s) 需為正數的標準差；「%2$s」為常數。"
 
 msgid ""
 "%1$s: a polynomial of degree %2$s needs at least %3$s different values of "
 "'%4$s'."
-msgstr ""
+msgstr "%1$s：次數為 %2$s 的多項式至少需要 %3$s 個不同的「%4$s」數值。"
 
 msgid "Polynomial(%1$s, %2$s)"
-msgstr ""
+msgstr "多項式(%1$s, %2$s)"
 
 msgid ""
 "%1$s: a natural cubic spline with %2$s degrees of freedom needs at least "
 "%3$s different values of '%4$s'."
-msgstr ""
+msgstr "%1$s：自由度為 %2$s 的自然三次樣條至少需要 %3$s 個不同的「%4$s」數值。"
 
 msgid ""
 "%1$s: the knots of the natural cubic spline of '%2$s' cannot be placed: the "
 "values are too concentrated for %3$s degrees of freedom."
 msgstr ""
+"%1$s：無法放置「%2$s」的自然三次樣條節點：數值相對於 %3$s 個自由度而言過於集"
+"中。"
 
 msgid "Natural cubic spline(%1$s, %2$s)"
-msgstr ""
+msgstr "自然三次樣條(%1$s, %2$s)"
 
 msgid ""
 "%1$s: a B-spline with %2$s degrees of freedom needs at least %3$s different "
 "values of '%4$s'."
-msgstr ""
+msgstr "%1$s：自由度為 %2$s 的 B 樣條至少需要 %3$s 個不同的「%4$s」數值。"
 
 msgid ""
 "%1$s: the knots of the B-spline of '%2$s' cannot be placed: the values are "
 "too concentrated for %3$s degrees of freedom."
-msgstr ""
+msgstr "%1$s：無法放置「%2$s」的 B 樣條節點：數值相對於 %3$s 個自由度而言過於集中。"
 
 msgid "B-spline(%1$s, %2$s)"
-msgstr ""
+msgstr "B 樣條(%1$s, %2$s)"
 
 msgid ""
 "%1$s: '%2$s' cannot be split into %3$s bins: the values are too concentrated."
-msgstr ""
+msgstr "%1$s：無法將「%2$s」分割為 %3$s 個分組：數值過於集中。"
 
 msgid ""
 "%1$s: the value of a constant offset must be a finite number, not '%2$s'."
-msgstr ""
+msgstr "%1$s：常數偏移項的值必須為有限數值，不可為「%2$s」。"
 
 msgid ""
 "%1$s: the nominal variable '%2$s' needs at least two levels in the fitting "
 "data."
-msgstr ""
+msgstr "%1$s：名義變項「%2$s」在模型配適資料中至少需要有 2 個水準。"
 
 msgid "%1$s: the nominal variable '%2$s' has an empty level."
-msgstr ""
+msgstr "%1$s：名義變項「%2$s」包含空的水準。"
 
 msgid "%1$s: the reference level '%2$s' of '%3$s' is not in the fitting data."
-msgstr ""
+msgstr "%1$s：「%3$s」的參照水準「%2$s」不在模型配適資料中。"
 
 msgid "%1$s vs. %2$s"
-msgstr ""
+msgstr "%1$s 對 %2$s"
 
 msgid "linear"
-msgstr ""
+msgstr "線性"
 
 msgid "quadratic"
-msgstr ""
+msgstr "二次"
 
 msgid "cubic"
-msgstr ""
+msgstr "三次"
 
 msgid "degree %d"
-msgstr ""
+msgstr "次數 %d"
 
 msgid "must be a whole number"
-msgstr ""
+msgstr "必須是整數"
 
 msgid ""
 "%1$s: the restriction '%3$s' of %2$s must be a finite number or numbers "
 "separated by commas or semicolons."
-msgstr ""
+msgstr "%1$s：%2$s 的限制條件「%3$s」必須為有限數值，或以逗號或分號分隔的數值。"
 
 msgid "The following error occured while converting a ggplot to plotly: %s"
 msgstr "在將 ggplot 轉換為 plotly 時發生以下錯誤：%s"
@@ -385,21 +385,21 @@ msgid ""
 "%1$s: %2$s needs finite values of %3$s; %4$d value is missing or infinite."
 msgid_plural ""
 "%1$s: %2$s needs finite values of %3$s; %4$d values are missing or infinite."
-msgstr[0] ""
+msgstr[0] "%1$s：%2$s 的 %3$s 必須為有限值；有 %4$d 個數值遺漏或為無限值。"
 
 msgid ""
 "%1$s: %2$s needs positive values of %3$s; %4$d value is zero or negative."
 msgid_plural ""
 "%1$s: %2$s needs positive values of %3$s; %4$d values are zero or negative."
-msgstr[0] ""
+msgstr[0] "%1$s：%2$s 的 %3$s 必須為正值；有 %4$d 個數值為零或負值。"
 
 msgid "%1$s: %2$s needs nonzero values of %3$s; %4$d value is zero."
 msgid_plural "%1$s: %2$s needs nonzero values of %3$s; %4$d values are zero."
-msgstr[0] ""
+msgstr[0] "%1$s：%2$s 的 %3$s 必須為非零值；有 %4$d 個數值為零。"
 
 msgid "%1$s: %2$s needs values of %3$s above %5$s; %4$d value is not."
 msgid_plural "%1$s: %2$s needs values of %3$s above %5$s; %4$d values are not."
-msgstr[0] ""
+msgstr[0] "%1$s：%2$s 的 %3$s 必須大於 %5$s；有 %4$d 個數值未符合此條件。"
 
 msgid ""
 "%1$s: %2$s needs values of %3$s between 0 and 1 (without 0 and 1); %4$d "
@@ -408,11 +408,15 @@ msgid_plural ""
 "%1$s: %2$s needs values of %3$s between 0 and 1 (without 0 and 1); %4$d "
 "values are not."
 msgstr[0] ""
+"%1$s：%2$s 的 %3$s 必須介於 0 與 1 之間（不包含 0 和 1）；有 %4$d 個數值未符"
+"合此條件。"
 
 msgid "%1$s: %2$s needs values of %3$s from 0 to 1; %4$d value is not."
 msgid_plural ""
 "%1$s: %2$s needs values of %3$s from 0 to 1; %4$d values are not."
 msgstr[0] ""
+"%1$s：%2$s 的 %3$s 必須介於 0 至 1 之間（包含 0 和 1）；有 %4$d 個數值未符合"
+"此條件。"
 
 msgid ""
 "%1$s: %2$s needs temperatures above absolute zero in the selected unit; %4$d "
@@ -421,10 +425,12 @@ msgid_plural ""
 "%1$s: %2$s needs temperatures above absolute zero in the selected unit; %4$d "
 "values of %3$s are not."
 msgstr[0] ""
+"%1$s：%2$s 的溫度必須高於所選單位的絕對零度；有 %4$d 個 %3$s 數值未符合此條件"
+"。"
 
 msgid "%1$s: %2$s is not a finite number for %4$d value of %3$s."
 msgid_plural "%1$s: %2$s is not a finite number for %4$d values of %3$s."
-msgstr[0] ""
+msgstr[0] "%1$s：%2$s 在 %3$s 中有 %4$d 個數值不是有限數值。"
 
 msgid ""
 "%1$s: the restriction of %2$s needs %3$d value (one per coefficient), but "
@@ -433,6 +439,8 @@ msgid_plural ""
 "%1$s: the restriction of %2$s needs %3$d values (one per coefficient), but "
 "%4$d were given."
 msgstr[0] ""
+"%1$s：%2$s 的限制條件需要 %3$d 個數值（每個係數各 1 個），但實際提供了 %4$d "
+"個。"
 
 #~ msgid "registerFonts was called but resultFont does not exist!"
 #~ msgstr "此字型不存在!"
