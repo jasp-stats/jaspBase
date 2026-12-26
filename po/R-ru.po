@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: jaspBase 0.15\n"
-"POT-Creation-Date: 2026-11-21 03:38\n"
+"POT-Creation-Date: 2026-12-26 03:39\n"
 "PO-Revision-Date: 2025-04-02 18:57+0000\n"
 "Last-Translator: Иван Рудаков <riv@polygene.ru>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/jasp/jaspbase/ru/"
@@ -133,12 +133,342 @@ msgstr "По результатам всех статистических кри
 msgid "Could not find message for class %1$s and type %2$s"
 msgstr "Не удалось найти сообщение для класса %1$s и ввести %2$s"
 
+msgid "%1$s: the term '%2$s' is not specified."
+msgstr ""
+
+msgid ""
+"%1$s: a rank or normal score depends on the whole sample, so the model "
+"cannot be evaluated for new data."
+msgstr ""
+
+msgid "%1$s: the data has no variable '%2$s'."
+msgstr ""
+
+msgid "%1$s: the variable '%2$s' must be nominal."
+msgstr ""
+
+msgid "%1$s: the nominal variable '%2$s' has missing values."
+msgstr ""
+
+msgid ""
+"%1$s: the data has levels of '%2$s' that are not in the fitting data: %3$s."
+msgstr ""
+
+msgid "%1$s: the variable '%2$s' must be numeric."
+msgstr ""
+
+msgid "%1$s: the model has terms but no term definitions."
+msgstr ""
+
+msgid "%1$s: the term definitions need unique, nonempty ids."
+msgstr ""
+
+msgid "%1$s: the terms need unique, nonempty ids."
+msgstr ""
+
+msgid ""
+"%1$s: the term '%2$s' needs one or more different definitions as operands."
+msgstr ""
+
+msgid ""
+"%1$s: the term '%2$s' refers to '%3$s', which is not a term definition of "
+"this model."
+msgstr ""
+
+msgid "%1$s: the definition '%2$s' needs a variable and a specification."
+msgstr ""
+
+msgid ""
+"%1$s: the term '%2$s' is an interaction with %3$s; an offset can only be a "
+"main effect."
+msgstr ""
+
+msgid "%1$s: %2$s has no coefficient, so it cannot have a restriction."
+msgstr ""
+
+msgid ""
+"%1$s: the indicator coding of '%2$s' (one column per level) needs a model "
+"without intercept."
+msgstr ""
+
+msgid ""
+"%1$s: two term definitions give the same term %2$s; use only one of them."
+msgstr ""
+
+msgid "%1$s: two terms have the same operands: %2$s."
+msgstr ""
+
+msgid ""
+"%1$s: the offset of '%2$s' needs a continuous variable, but '%2$s' is "
+"nominal."
+msgstr ""
+
+msgid "%1$s: the nominal variable '%2$s' can have only one term definition."
+msgstr ""
+
+msgid "%1$s: '%2$s' has two term definitions with the same settings."
+msgstr ""
+
+msgid ""
+"%1$s: the term %2$s is too long to be used in a model formula (too many "
+"levels, knots or bins)."
+msgstr ""
+
+msgid ""
+"%1$s: %2$s for '%3$s' must be a single finite number or numeric expression, "
+"not '%4$s'."
+msgstr ""
+
+msgid "%1$s: %2$s for '%3$s' %4$s."
+msgstr ""
+
+msgid ""
+"%1$s: %2$s for '%3$s' must be mean, median or a single finite number, not "
+"'%4$s'."
+msgstr ""
+
+msgid "%1$s: '%2$s' is not a known term specification."
+msgstr ""
+
+msgid "the center"
+msgstr ""
+
+msgid "the shift"
+msgstr ""
+
+msgid "the logarithm base"
+msgstr ""
+
+msgid "must be positive and different from 1"
+msgstr ""
+
+msgid "the logarithm multiplier"
+msgstr ""
+
+msgid "must not be 0"
+msgstr ""
+
+msgid "the exponent"
+msgstr ""
+
+msgid "the root degree"
+msgstr ""
+
+msgid "lambda"
+msgstr ""
+
+msgid "the polynomial degree"
+msgstr ""
+
+msgid "must be a whole number of at least 1"
+msgstr ""
+
+msgid "the degrees of freedom of the spline"
+msgstr ""
+
+msgid "the degree of the spline"
+msgstr ""
+
+msgid ""
+"%1$s: the B-spline of '%2$s' needs at least as many degrees of freedom as "
+"its degree (%3$s)."
+msgstr ""
+
+msgid "the knot"
+msgstr ""
+
+msgid "the cutoff"
+msgstr ""
+
+#, fuzzy
+msgid "the number of bins"
+msgstr "Отрицательные числа найдены в %s"
+
+msgid "must be a whole number of at least 2"
+msgstr ""
+
+msgid "the period"
+msgstr ""
+
+msgid "must be positive"
+msgstr ""
+
+msgid "the number of harmonics"
+msgstr ""
+
+msgid "%1$s: '%2$s' is not a known temperature unit."
+msgstr ""
+
+msgid "%1$s: %2$s needs a nominal variable, but '%3$s' is not nominal."
+msgstr ""
+
+msgid "%1$s: %2$s needs a continuous variable, but '%3$s' is nominal."
+msgstr ""
+
+msgid "%1$s: %2$s cannot be computed for the fitting data."
+msgstr ""
+
+msgid "%1$s: %2$s needs a numeric variable, but '%3$s' is not numeric."
+msgstr ""
+
+msgid ""
+"%1$s: Scale(%2$s) needs a standard deviation that is positive; '%2$s' is "
+"constant."
+msgstr ""
+
+msgid ""
+"%1$s: a polynomial of degree %2$s needs at least %3$s different values of "
+"'%4$s'."
+msgstr ""
+
+msgid "Polynomial(%1$s, %2$s)"
+msgstr ""
+
+msgid ""
+"%1$s: a natural cubic spline with %2$s degrees of freedom needs at least "
+"%3$s different values of '%4$s'."
+msgstr ""
+
+msgid ""
+"%1$s: the knots of the natural cubic spline of '%2$s' cannot be placed: the "
+"values are too concentrated for %3$s degrees of freedom."
+msgstr ""
+
+msgid "Natural cubic spline(%1$s, %2$s)"
+msgstr ""
+
+msgid ""
+"%1$s: a B-spline with %2$s degrees of freedom needs at least %3$s different "
+"values of '%4$s'."
+msgstr ""
+
+msgid ""
+"%1$s: the knots of the B-spline of '%2$s' cannot be placed: the values are "
+"too concentrated for %3$s degrees of freedom."
+msgstr ""
+
+msgid "B-spline(%1$s, %2$s)"
+msgstr ""
+
+msgid ""
+"%1$s: '%2$s' cannot be split into %3$s bins: the values are too concentrated."
+msgstr ""
+
+msgid ""
+"%1$s: the value of a constant offset must be a finite number, not '%2$s'."
+msgstr ""
+
+msgid ""
+"%1$s: the nominal variable '%2$s' needs at least two levels in the fitting "
+"data."
+msgstr ""
+
+msgid "%1$s: the nominal variable '%2$s' has an empty level."
+msgstr ""
+
+msgid "%1$s: the reference level '%2$s' of '%3$s' is not in the fitting data."
+msgstr ""
+
+msgid "%1$s vs. %2$s"
+msgstr ""
+
+msgid "linear"
+msgstr ""
+
+msgid "quadratic"
+msgstr ""
+
+msgid "cubic"
+msgstr ""
+
+msgid "degree %d"
+msgstr ""
+
+msgid "must be a whole number"
+msgstr ""
+
+msgid ""
+"%1$s: the restriction '%3$s' of %2$s must be a finite number or numbers "
+"separated by commas or semicolons."
+msgstr ""
+
 #, fuzzy
 msgid "The following error occured while converting a ggplot to plotly: %s"
 msgstr "При выполнении анализа возникли следующие проблемы:"
 
 msgid "No interactive plot generated..."
 msgstr ""
+
+msgid ""
+"%1$s: %2$s needs finite values of %3$s; %4$d value is missing or infinite."
+msgid_plural ""
+"%1$s: %2$s needs finite values of %3$s; %4$d values are missing or infinite."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid ""
+"%1$s: %2$s needs positive values of %3$s; %4$d value is zero or negative."
+msgid_plural ""
+"%1$s: %2$s needs positive values of %3$s; %4$d values are zero or negative."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "%1$s: %2$s needs nonzero values of %3$s; %4$d value is zero."
+msgid_plural "%1$s: %2$s needs nonzero values of %3$s; %4$d values are zero."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "%1$s: %2$s needs values of %3$s above %5$s; %4$d value is not."
+msgid_plural "%1$s: %2$s needs values of %3$s above %5$s; %4$d values are not."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid ""
+"%1$s: %2$s needs values of %3$s between 0 and 1 (without 0 and 1); %4$d "
+"value is not."
+msgid_plural ""
+"%1$s: %2$s needs values of %3$s between 0 and 1 (without 0 and 1); %4$d "
+"values are not."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "%1$s: %2$s needs values of %3$s from 0 to 1; %4$d value is not."
+msgid_plural ""
+"%1$s: %2$s needs values of %3$s from 0 to 1; %4$d values are not."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid ""
+"%1$s: %2$s needs temperatures above absolute zero in the selected unit; %4$d "
+"value of %3$s is not."
+msgid_plural ""
+"%1$s: %2$s needs temperatures above absolute zero in the selected unit; %4$d "
+"values of %3$s are not."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "%1$s: %2$s is not a finite number for %4$d value of %3$s."
+msgid_plural "%1$s: %2$s is not a finite number for %4$d values of %3$s."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid ""
+"%1$s: the restriction of %2$s needs %3$d value (one per coefficient), but "
+"%4$d were given."
+msgid_plural ""
+"%1$s: the restriction of %2$s needs %3$d values (one per coefficient), but "
+"%4$d were given."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 #~ msgid "registerFonts was called but resultFont does not exist!"
 #~ msgstr "Было вызвано registerFonts, но resultFont не существует!"
